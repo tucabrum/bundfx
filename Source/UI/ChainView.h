@@ -81,6 +81,7 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
         case ModuleId::wah:    return choiceText (ids::wahMode);
         case ModuleId::match:
         {
+            if (processor.isComparing()) return "Hearing reference";
             tonematch::Curve c;
             if (! processor.getMatchCurve (c)) return "No reference";
             const juce::File ref (processor.getMatchInfo().upToFirstOccurrenceOf ("|", false, false));

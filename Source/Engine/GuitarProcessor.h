@@ -17,6 +17,7 @@
 #include "../DSP/PitchModule.h"
 #include "../DSP/WahModule.h"
 #include "../DSP/MatchModule.h"
+#include "ReferencePlayer.h"
 #include "Looper.h"
 #include "MidiMap.h"
 #include "PlayAlong.h"
@@ -89,6 +90,15 @@ public:
         com a referencia e mede o resultado com o Match ligado. */
     static ToneMatchResult computeToneMatch (const juce::XmlElement& presetState, const juce::AudioBuffer<float>& di, double diRate,
                                              const juce::AudioBuffer<float>& reference, double referenceRate);
+    /** Comparar (bloco Match): a referencia toca no lugar da guitarra, com o mesmo volume. */
+    void loadReference (const juce::File&);   // em segundo plano
+    void setComparing (bool on) { reference.setActive (on); }
+    bool isComparing() const noexcept { return reference.isActive(); }
+    /** Volume medido da guitarra (dBFS), o alvo do volume da referencia. */
+    float getGuitarLevelDb() const noexcept { return reference.getGuitarLevelDb(); }
+    struct ReferenceStatus { juce::File file; juce::String error; bool loading = false, ready = false, synced = false; };
+    ReferenceStatus getReferenceStatus() const;
+
     /** Le um arquivo de audio (WAV, MP3, FLAC...) inteiro, ate maxSeconds. */
     static bool readAudioFile (const juce::File&, juce::AudioBuffer<float>& out, double& rate, juce::String& error, double maxSeconds = 600.0);
 
@@ -259,6 +269,10 @@ private:
     PitchModule pitch;
     WahModule wah;
     MatchModule match;
+    ReferencePlayer reference;
+    mutable juce::CriticalSection referenceStatusLock;
+    juce::String referenceError;
+    bool referenceLoading = false;
 
     std::atomic<uint64_t> packedOrder;
     std::array<juce::SmoothedValue<float>, kNumModules> moduleMix;

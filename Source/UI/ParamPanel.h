@@ -205,6 +205,7 @@ private:
         modMixKnob = nullptr;
         modTap = nullptr;
         reampButton = nullptr;
+        compareButton = nullptr;
         modeKnobs.clear();
         engineAttachment.reset();
         engineBox.reset();
@@ -370,6 +371,9 @@ private:
     void rebuild()
     {
         clear();
+        // o Comparar so vale com o painel do Match aberto: saiu dele, volta para o seu som
+        if (processor.isComparing() && ! (selection.kind == Selection::Kind::module && selection.module == ModuleId::match))
+            processor.setComparing (false);
 
         if (selection.kind == Selection::Kind::input)
         {
@@ -503,6 +507,16 @@ private:
                 {
                     auto* go = addHeaderButton ("Match to reference...", 180);
                     go->onClick = [this, go] { showMatchMenu (*go); };
+                    compareButton = addHeaderButton ("Hear reference", 150);
+                    compareButton->setClickingTogglesState (true);
+                    compareButton->setColour (juce::TextButton::buttonOnColourId, accent);
+                    compareButton->setToggleState (processor.isComparing(), juce::dontSendNotification);
+                    compareButton->setEnabled (matchReferenceFile().existsAsFile());
+                    compareButton->setTooltip (compareButton->isEnabled()
+                                                   ? "Plays the reference in place of your tone, at the same volume. Click again to go back."
+                                                   : "Match to a reference first: this button plays it in place of your tone.");
+                    compareButton->onClick = [this] { setCompare (compareButton != nullptr && compareButton->getToggleState()); };
+                    if (processor.isComparing()) setCompare (true);   // outro preset: a referencia dele (ou desliga)
                     setVisual (new MatchCurveView (processor, accent), 190, 900);
                     addKnob (ids::matchAmount); addKnob (ids::matchLevel);
                     hint = matchHint();
@@ -711,8 +725,34 @@ private:
 
     //==============================================================================
     // Match (tone match): referencia (guitarra isolada) x este preset tocando um DI seu
+    juce::File matchReferenceFile() const
+    {
+        return juce::File (juce::StringArray::fromTokens (processor.getMatchInfo(), "|", {})[0]);
+    }
+
+    /** A/B: a referencia no lugar do seu som (mesmo volume), ou de volta para o seu som. */
+    void setCompare (bool on)
+    {
+        const auto ref = matchReferenceFile();
+        if (on && ! ref.existsAsFile()) on = false;
+        if (on && processor.getReferenceStatus().file != ref) processor.loadReference (ref);
+        processor.setComparing (on);
+        if (compareButton != nullptr) compareButton->setToggleState (on, juce::dontSendNotification);
+        hint = matchHint();
+        repaint();
+        if (onChainNeedsRepaint) onChainNeedsRepaint();
+    }
+
     juce::String matchHint() const
     {
+        if (processor.isComparing())
+        {
+            const auto st = processor.getReferenceStatus();
+            if (st.loading) return "Loading the reference...";
+            if (st.error.isNotEmpty()) return "Could not play the reference: " + st.error;
+            return "Hearing the reference at your volume" + juce::String (st.synced ? ", in sync with the Reamp DI" : "")
+                   + ". Click \"Hear reference\" again to go back to your tone.";
+        }
         if (matchBusy) return "Analysing: playing " + matchDiName + " through this preset and comparing with " + matchRefName + "...";
         if (matchError.isNotEmpty()) return "Could not match: " + matchError;
         tonematch::Curve c;
@@ -845,6 +885,7 @@ private:
             processor.setMatchCurve (res.curve, reference.getFullPathName() + "|" + di.getFullPathName() + "|"
                                                     + juce::String (res.before, 2) + "|" + juce::String (res.after, 2));
             if (auto* on = processor.apvts.getParameter (ids::matchOn)) on->setValueNotifyingHost (1.0f);
+            if (processor.isComparing() && processor.getReferenceStatus().file != reference) processor.loadReference (reference);
         }
         if (selection.kind == Selection::Kind::module && selection.module == ModuleId::match) rebuild();
         if (onChainNeedsRepaint) onChainNeedsRepaint();
@@ -936,6 +977,7 @@ private:
     std::unique_ptr<APVTS::ButtonAttachment> buttonAttachment, gateAttachment;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TextButton* reampButton = nullptr;
+    juce::TextButton* compareButton = nullptr;
     juce::Array<double> taps;
     bool matchBusy = false;
     juce::String matchError, matchRefName, matchDiName;

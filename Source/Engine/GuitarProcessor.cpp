@@ -111,6 +111,9 @@ void GuitarProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pitch.prepare (sampleRate, maxBlock);
     wah.prepare (sampleRate, maxBlock);
     match.prepare (sampleRate, maxBlock);
+    reference.prepare (sampleRate);
+    if (auto ref = reference.getSource(); ref != nullptr && std::abs (ref->rate - sampleRate) > 1.0)
+        loadReference (ref->file);   // a referencia fica na taxa do app: refaz se ela mudou
     looper.prepare (sampleRate);
     playAlong.prepare (sampleRate);
     drums.prepare (sampleRate);
@@ -257,6 +260,7 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         peakIn = std::max (peakIn, std::abs (s));
     }
     // Reamp: o DI em loop entra no lugar da guitarra da interface
+    double reampFraction = -1.0, reampSeconds = 0.0;   // para o Comparar seguir a mesma gravacao
     if (reampOn.load())
     {
         const juce::SpinLock::ScopedTryLockType sl (reampLock);
@@ -265,6 +269,8 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             const float* d = reampSource->audio.getReadPointer (0);
             const juce::int64 len = reampSource->audio.getNumSamples();
             juce::int64 pos = reampPos.load() % len;
+            reampFraction = (double) pos / (double) len;
+            reampSeconds = (double) len / reampSource->rate;
             peakIn = 0.0f;
             for (int i = 0; i < n; ++i)
             {
@@ -422,6 +428,9 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     limiterReductionDb = std::max (limiterReductionDb.load(), -gainToDb (maxReduction));
     outputPeak = std::max (outputPeak.load(), peakOut);
+
+    // Comparar (bloco Match): a referencia no lugar da guitarra, com o volume dela
+    reference.process (outL, outR, n, reampFraction, reampSeconds);
 
     if (numCh == 1 && buffer.getNumChannels() > 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, n);
@@ -799,6 +808,79 @@ void GuitarProcessor::stopReamp()
     std::shared_ptr<ReampSource> old;
     const juce::SpinLock::ScopedLockType sl (reampLock);
     old = std::move (reampSource);
+}
+
+void GuitarProcessor::loadReference (const juce::File& file)
+{
+    {
+        const juce::ScopedLock sl (referenceStatusLock);
+        referenceLoading = true;
+        referenceError.clear();
+    }
+    captureLoader.addJob ([this, file]
+    {
+        const double rate = currentSampleRate.load();
+        juce::AudioBuffer<float> raw;
+        double rawRate = 0;
+        juce::String error;
+        auto src = std::make_shared<ReferencePlayer::Source>();
+        if (readAudioFile (file, raw, rawRate, error))
+        {
+            const double ratio = rawRate / rate;
+            const bool same = std::abs (ratio - 1.0) < 1e-6;
+            const int outLen = same ? raw.getNumSamples() : (int) std::floor (raw.getNumSamples() / ratio);
+            src->audio.setSize (2, juce::jmax (1, outLen));
+            src->audio.clear();
+            for (int c = 0; c < 2; ++c)
+            {
+                const int from = juce::jmin (c, raw.getNumChannels() - 1);
+                if (same) src->audio.copyFrom (c, 0, raw, from, 0, outLen);
+                else if (outLen > 64)
+                {
+                    juce::WindowedSincInterpolator interp;
+                    interp.process (ratio, raw.getReadPointer (from), src->audio.getWritePointer (c), outLen - 64);
+                }
+            }
+            // emenda do loop sem estalo
+            const int fade = juce::jmin (src->audio.getNumSamples() / 4, (int) (0.005 * rate));
+            for (int c = 0; c < 2; ++c)
+            {
+                src->audio.applyGainRamp (c, 0, fade, 0.0f, 1.0f);
+                src->audio.applyGainRamp (c, src->audio.getNumSamples() - fade, fade, 1.0f, 0.0f);
+            }
+            src->rate = rate;
+            src->file = file;
+            src->rms = ReferencePlayer::playedRms (src->audio, rate);
+            src->peak = juce::jmax (src->audio.getMagnitude (0, 0, src->audio.getNumSamples()), src->audio.getMagnitude (1, 0, src->audio.getNumSamples()));
+            if (src->rms <= 1e-6) error = "The reference is silent";
+        }
+        if (error.isEmpty()) reference.setSource (src);
+        const juce::ScopedLock sl (referenceStatusLock);
+        referenceLoading = false;
+        referenceError = error;
+    });
+}
+
+GuitarProcessor::ReferenceStatus GuitarProcessor::getReferenceStatus() const
+{
+    ReferenceStatus st;
+    {
+        const juce::ScopedLock sl (referenceStatusLock);
+        st.loading = referenceLoading;
+        st.error = referenceError;
+    }
+    if (auto src = reference.getSource())
+    {
+        st.file = src->file;
+        st.ready = true;
+        double reampSeconds = 0;
+        {
+            const juce::SpinLock::ScopedLockType sl (reampLock);
+            if (reampSource != nullptr && reampOn.load()) reampSeconds = reampSource->audio.getNumSamples() / reampSource->rate;
+        }
+        st.synced = ReferencePlayer::sameTake (src->audio.getNumSamples() / src->rate, reampSeconds);
+    }
+    return st;
 }
 
 juce::File GuitarProcessor::getReampFile() const

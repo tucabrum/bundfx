@@ -2496,6 +2496,112 @@ static int runMatchTests (const juce::StringArray& args)
                "preset antigo: sem curva, Match desligado logo depois do Cab");
     }
 
+    // 5) Comparar: a referencia toca no lugar da guitarra, no mesmo volume, sincronizada com o Reamp
+    if (realRef.existsAsFile())
+    {
+        GuitarProcessor proc;
+        PresetManager presets (proc);
+        presets.load (PresetManager::getFolder().getChildFile (juce::String ("02 Classic Crunch") + PresetManager::extension));
+        constexpr int block = 128;
+        proc.prepareToPlay (sr, block);
+        proc.updateCabImpulseNow();
+        juce::Thread::sleep (400);
+        auto waitFor = [] (std::function<bool()> ready) { for (int i = 0; i < 200 && ! ready(); ++i) juce::Thread::sleep (25); return ready(); };
+        proc.startReamp (testDir.getChildFile ("Boogiesnakes Gtr3 DI (trecho).wav"));
+        proc.loadReference (realRef);
+        const bool loaded = waitFor ([&] { return proc.getReampStatus().active && proc.getReferenceStatus().ready && ! proc.getReferenceStatus().loading; });
+        juce::AudioBuffer<float> refAudio;
+        double refRate = 0;
+        juce::String error;
+        GuitarProcessor::readAudioFile (realRef, refAudio, refRate, error);
+        const int len = refAudio.getNumSamples();
+
+        juce::MidiBuffer midi;
+        auto play = [&] (int samples)
+        {
+            juce::AudioBuffer<float> out (2, samples), io (2, block);
+            for (int pos = 0; pos < samples; pos += block)
+            {
+                const int n = juce::jmin (block, samples - pos);
+                juce::AudioBuffer<float> view (io.getArrayOfWritePointers(), 2, n);
+                view.clear();
+                proc.processBlock (view, midi);
+                for (int c = 0; c < 2; ++c) out.copyFrom (c, pos, view, c, 0, n);
+            }
+            return out;
+        };
+        // melhor correlacao com a referencia (deslocamentos de bloco em bloco: o Reamp anda de 128 em 128)
+        auto bestCorrelation = [&] (const juce::AudioBuffer<float>& out)
+        {
+            const int span = juce::jmin (out.getNumSamples(), (int) (0.25 * sr));
+            // o trecho mais forte da saida (a gravacao tem partes em silencio)
+            int start = 0;
+            float loudest = -1.0f;
+            for (int st = 0; st + span <= out.getNumSamples(); st += (int) (0.25 * sr))
+                if (const float rms = out.getRMSLevel (0, st, span); rms > loudest) { loudest = rms; start = st; }
+            const float* o = out.getReadPointer (0, start);
+            const float* r = refAudio.getReadPointer (0);
+            auto corrAt = [&] (int off)
+            {
+                double xy = 0, xx = 0, yy = 0;
+                for (int i = 0; i < span; ++i)
+                {
+                    const double x = o[i], y = r[((off % len) + len + i) % len];
+                    xy += x * y; xx += x * x; yy += y * y;
+                }
+                return xx > 0 && yy > 0 ? xy / std::sqrt (xx * yy) : 0.0;
+            };
+            // de 8 em 8 amostras, depois amostra a amostra perto do melhor
+            double best = 0;
+            int bestOff = 0;
+            for (int off = 0; off < len; off += 8)
+                if (const double c = corrAt (off); c > best) { best = c; bestOff = off; }
+            for (int off = bestOff - 8; off <= bestOff + 8; ++off) best = std::max (best, corrAt (off));
+            return best;
+        };
+
+        play ((int) sr);   // o medidor aprende o volume da guitarra
+        const auto guitar = play (len);
+        proc.setComparing (true);
+        play ((int) (0.1 * sr));   // crossfade
+        const auto heard = play (len / 2);
+        const auto st = proc.getReferenceStatus();
+        const float gDb = juce::Decibels::gainToDecibels ((float) ReferencePlayer::playedRms (guitar, sr));
+        const float hDb = juce::Decibels::gainToDecibels ((float) ReferencePlayer::playedRms (heard, sr));
+        const double corrOn = bestCorrelation (heard);
+        check (loaded && st.synced && corrOn > 0.97 && std::abs (hDb - gDb) < 1.5f,
+               "Comparar: toca a referencia sincronizada com o Reamp (correlacao " + juce::String (corrOn, 3) + "), volume "
+               + juce::String (gDb, 1) + " -> " + juce::String (hDb, 1) + " dBFS");
+        writeWav (out.getChildFile ("Comparar - guitarra e referencia.wav"), [&]
+        {
+            juce::AudioBuffer<float> both (2, guitar.getNumSamples() + heard.getNumSamples());
+            for (int c = 0; c < 2; ++c) { both.copyFrom (c, 0, guitar, c, 0, guitar.getNumSamples()); both.copyFrom (c, guitar.getNumSamples(), heard, c, 0, heard.getNumSamples()); }
+            return both;
+        }(), sr);
+
+        proc.setComparing (false);
+        play ((int) (0.1 * sr));
+        const double corrOff = bestCorrelation (play ((int) sr));
+        check (corrOff < 0.6, "desligar volta para a guitarra (correlacao com a referencia " + juce::String (corrOff, 2) + ")");
+
+        // outra gravacao no Reamp: a referencia toca solta (sem sincronia), no mesmo volume
+        proc.startReamp (testDir.getChildFile ("10_Gtr3DI.wav"));
+        waitFor ([&] { return proc.getReampStatus().active && ! proc.getReampStatus().loading; });
+        play ((int) (3 * sr));
+        proc.setComparing (true);
+        play ((int) (0.1 * sr));
+        const auto loose = play ((int) (4 * sr));
+        const auto st2 = proc.getReferenceStatus();
+        const float g2 = proc.getGuitarLevelDb();
+        const float l2 = juce::Decibels::gainToDecibels ((float) ReferencePlayer::playedRms (loose, sr));
+        const double corrLoose = bestCorrelation (loose);
+        check (! st2.synced && corrLoose > 0.97 && std::abs (l2 - g2) < 2.0f,
+               "outro DI no Reamp: a referencia toca solta (correlacao " + juce::String (corrLoose, 3) + (st2.synced ? ", sincronizada?!" : "")
+               + "), no volume da guitarra (" + juce::String (g2, 1) + " -> " + juce::String (l2, 1) + " dBFS)");
+        proc.setComparing (false);
+        proc.stopReamp();
+    }
+
     std::cout << (failures == 0 ? "Todos os testes do Match passaram.\n" : "Ha testes do Match falhando.\n");
     return failures;
 }
