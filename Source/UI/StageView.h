@@ -15,7 +15,7 @@ struct Setlist
     juce::String name;
     std::vector<Song> songs;
 
-    static juce::File folder() { return GuitarProcessor::getAppFolder().getChildFile ("Setlists"); }
+    static juce::File folder() { return PresetManager::getSetlistFolder(); }
     juce::File file() const { return folder().getChildFile (juce::File::createLegalFileName (name) + ".setlist"); }
 
     static juce::StringArray names()

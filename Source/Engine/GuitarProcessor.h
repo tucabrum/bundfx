@@ -308,23 +308,28 @@ public:
     // Compartilhar: um pacote .bundfxpack e um zip com Presets/*.bundfx e os arquivos que eles usam
     // (IRs/, Captures/). Dentro do pacote o caminho do IR/captura vira "pack:IRs/arquivo.wav".
     static constexpr const char* packExtension = ".bundfxpack";
-    /** Aceita .bundfx/.timbre (preset solto) e .bundfxpack/.zip (pacote). */
+    static constexpr const char* setlistExtension = ".setlist";
+    static juce::File getSetlistFolder() { return GuitarProcessor::getAppFolder().getChildFile ("Setlists"); }
+    /** Aceita .bundfx/.timbre (preset solto), .setlist e .bundfxpack/.zip (pacote, que pode ter setlists
+        em Setlists/: as musicas apontam para os presets pelo nome, renomeados junto se preciso). */
     static bool isImportable (const juce::File& f);
 
     struct ExportResult
     {
         bool ok = false;
-        int presets = 0, files = 0;
+        int presets = 0, files = 0, setlists = 0;
         juce::StringArray missing;   // IR/captura que o preset usa mas nao existe neste PC (o pacote vai sem)
         juce::String error;
     };
-    ExportResult exportPack (const juce::Array<juce::File>& presetFiles, const juce::File& destination) const;
+    ExportResult exportPack (const juce::Array<juce::File>& presetFiles, const juce::File& destination,
+                             const juce::Array<juce::File>& setlistFiles = {}) const;
 
     struct ImportResult
     {
         juce::StringArray imported;  // nomes como ficaram na lista (com " (2)" se ja havia outro diferente)
         juce::StringArray unchanged; // ja existiam iguais
         int files = 0;               // IRs/capturas copiados
+        juce::StringArray setlists, setlistsUnchanged;
         juce::StringArray errors;
     };
     ImportResult importFiles (const juce::Array<juce::File>& files);
@@ -339,7 +344,10 @@ private:
     /** Caminho que nao existe aqui (preset vindo de outro PC): procura um arquivo com o mesmo nome
         na pasta de IRs/capturas. Devolve o caminho achado, ou o original. */
     static juce::String resolveResource (const juce::String& path, const juce::File& folder);
-    void importPresetXml (juce::XmlElement& xml, const juce::String& wantedName, ImportResult& result);
+    /** Devolve o nome com que o preset ficou na lista (vazio se deu erro). */
+    juce::String importPresetXml (juce::XmlElement& xml, const juce::String& wantedName, ImportResult& result);
+    void importSetlistXml (juce::XmlElement& xml, const juce::String& wantedName,
+                           const std::map<juce::String, juce::String>& presetNames, ImportResult& result);
     GuitarProcessor& processor;
 };
 

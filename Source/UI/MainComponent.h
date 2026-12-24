@@ -50,7 +50,9 @@ private:
     void savePresetAs();
     void deletePreset();
     void showShareMenu();
-    void exportPresets (const juce::Array<juce::File>& files, const juce::String& defaultName);
+    void exportPresets (const juce::Array<juce::File>& files, const juce::String& defaultName,
+                        const juce::Array<juce::File>& setlists = {}, const juce::StringArray& missingPresets = {});
+    void exportSetlist (const juce::String& name);
     void importPresetFiles (const juce::Array<juce::File>& files);
     juce::int64 presetFolderStamp() const;
     void stepPreset (int delta);

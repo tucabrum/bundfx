@@ -526,23 +526,28 @@ void MainComponent::showShareMenu()
 
     juce::PopupMenu menu;
     menu.addSectionHeader ("Share presets");
-    menu.addItem (1, "Import presets...  (or drag the file onto this window)");
+    menu.addItem (1, "Import presets or setlists...  (or drag the file onto this window)");
     menu.addSeparator();
     menu.addItem (2, current.existsAsFile() ? "Export \"" + current.getFileNameWithoutExtension() + "\"..." : juce::String ("Export this preset..."),
                   current.existsAsFile());
     menu.addItem (3, "Export all my presets (" + juce::String (mine.size()) + ")...", ! mine.isEmpty());
+    const auto setlists = Setlist::names();
+    juce::PopupMenu setlistMenu;
+    for (int i = 0; i < setlists.size(); ++i)
+        setlistMenu.addItem (100 + i, setlists[i] + "  (" + juce::String (Setlist::load (setlists[i]).songs.size()) + " songs)");
+    menu.addSubMenu ("Export a setlist with its presets", setlistMenu, ! setlists.isEmpty());
     menu.addSeparator();
     menu.addItem (4, "Open the presets folder");
 
     juce::Component::SafePointer<MainComponent> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&shareButton), [safe, current, mine] (int r)
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&shareButton), [safe, current, mine, setlists] (int r)
     {
         if (safe == nullptr) return;
         if (r == 1)
         {
             safe->shareChooser = std::make_unique<juce::FileChooser> (
                 "Import presets", juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads"),
-                juce::String ("*") + PresetManager::packExtension + ";*" + PresetManager::extension + ";*.zip;*.timbre");
+                juce::String ("*") + PresetManager::packExtension + ";*" + PresetManager::extension + ";*.zip;*.timbre;*" + PresetManager::setlistExtension);
             safe->shareChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                                                  | juce::FileBrowserComponent::canSelectMultipleItems,
                                              [safe] (const juce::FileChooser& fc)
@@ -553,10 +558,28 @@ void MainComponent::showShareMenu()
         else if (r == 2) safe->exportPresets ({ current }, current.getFileNameWithoutExtension());
         else if (r == 3) safe->exportPresets (mine, "My BundFx presets");
         else if (r == 4) { PresetManager::getFolder().createDirectory(); PresetManager::getFolder().startAsProcess(); }
+        else if (r >= 100 && r - 100 < setlists.size()) safe->exportSetlist (setlists[r - 100]);
     });
 }
 
-void MainComponent::exportPresets (const juce::Array<juce::File>& files, const juce::String& defaultName)
+void MainComponent::exportSetlist (const juce::String& name)
+{
+    // o show inteiro: a setlist e cada preset que ela usa (com IRs e capturas)
+    const auto setlist = Setlist::load (name);
+    juce::Array<juce::File> files;
+    juce::StringArray missing;
+    for (const auto& song : setlist.songs)
+    {
+        auto f = PresetManager::getFolder().getChildFile (song.preset + PresetManager::extension);
+        if (! f.existsAsFile()) f = f.withFileExtension (".timbre");
+        if (f.existsAsFile()) files.addIfNotAlreadyThere (f);
+        else missing.addIfNotAlreadyThere ("preset \"" + song.preset + "\"");
+    }
+    exportPresets (files, name, { setlist.file() }, missing);
+}
+
+void MainComponent::exportPresets (const juce::Array<juce::File>& files, const juce::String& defaultName,
+                                   const juce::Array<juce::File>& setlists, const juce::StringArray& missingPresets)
 {
     const auto start = juce::File::getSpecialLocation (juce::File::userDesktopDirectory)
                            .getChildFile (juce::File::createLegalFileName (defaultName) + PresetManager::packExtension);
@@ -565,11 +588,12 @@ void MainComponent::exportPresets (const juce::Array<juce::File>& files, const j
     juce::Component::SafePointer<MainComponent> safe (this);
     shareChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                                    | juce::FileBrowserComponent::warnAboutOverwriting,
-                               [safe, files] (const juce::FileChooser& fc)
+                               [safe, files, setlists, missingPresets] (const juce::FileChooser& fc)
     {
         if (safe == nullptr || fc.getResult() == juce::File()) return;
         const auto dest = fc.getResult().withFileExtension (PresetManager::packExtension);
-        const auto res = safe->presets.exportPack (files, dest);
+        auto res = safe->presets.exportPack (files, dest, setlists);
+        res.missing.addArray (missingPresets, 0);
         if (! res.ok)
         {
             juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon)
@@ -577,7 +601,8 @@ void MainComponent::exportPresets (const juce::Array<juce::File>& files, const j
                                               .withAssociatedComponent (safe.getComponent()), nullptr);
             return;
         }
-        juce::String msg = "Exported " + (res.presets == 1 ? juce::String ("1 preset") : juce::String (res.presets) + " presets");
+        juce::String msg = "Exported " + juce::String (res.setlists > 0 ? "setlist + " : "")
+                           + (res.presets == 1 ? juce::String ("1 preset") : juce::String (res.presets) + " presets");
         if (res.files > 0) msg << " + " << res.files << (res.files == 1 ? " IR/capture" : " IRs/captures");
         safe->recLabel.setText (msg, juce::dontSendNotification);
         dest.revealToUser();   // pronto para arrastar no WhatsApp/e-mail
@@ -608,6 +633,13 @@ void MainComponent::importPresetFiles (const juce::Array<juce::File>& files)
     // um preset so: ja abre (e o que se espera ao arrastar o arquivo que o amigo mandou)
     if (res.imported.size() == 1) loadPresetNamed (res.imported[0]);
     else if (res.imported.isEmpty() && res.unchanged.size() == 1) loadPresetNamed (res.unchanged[0]);
+    if (res.setlists.size() == 1) msg = "Imported setlist \"" + res.setlists[0] + "\"" + (msg.isEmpty() ? juce::String() : " + " + msg.fromFirstOccurrenceOf ("Imported ", false, false));
+    else if (res.setlists.size() > 1) msg = "Imported " + juce::String (res.setlists.size()) + " setlists" + (msg.isEmpty() ? juce::String() : "; " + msg);
+    else if (! res.setlistsUnchanged.isEmpty() && msg.isEmpty()) msg = "Setlist already in the list: " + res.setlistsUnchanged.joinIntoString (", ");
+
+    // um show recebido: ja fica escolhido no palco (abre na primeira musica)
+    if (res.setlists.size() == 1) chooseSetlist (res.setlists[0]);
+    else if (stage != nullptr) updateStage();
     if (msg.isNotEmpty() && ! recLabel.getText().startsWith ("Missing ")) recLabel.setText (msg, juce::dontSendNotification);
 
     if (! res.errors.isEmpty())

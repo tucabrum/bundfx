@@ -1269,6 +1269,20 @@ namespace
             if (auto f = folder.getChildFile (base + " (" + juce::String (n) + ")" + ext); ! f.exists()) return f;
     }
 
+    // "Nome", "Nome (2)", "Nome (3)"... que ja existem: o mesmo pacote importado de novo cai num deles
+    juce::Array<juce::File> sameNameFamily (const juce::File& folder, const juce::String& base, const juce::String& ext)
+    {
+        juce::Array<juce::File> family;
+        if (auto f = folder.getChildFile (base + ext); f.existsAsFile()) family.add (f);
+        for (int n = 2; n < 1000; ++n)
+        {
+            auto f = folder.getChildFile (base + " (" + juce::String (n) + ")" + ext);
+            if (! f.existsAsFile()) break;
+            family.add (f);
+        }
+        return family;
+    }
+
     constexpr juce::int64 kMaxPackEntry = 200 * 1024 * 1024;   // capturas NAM tem poucos MB; nada de zip-bomba
 }
 
@@ -1284,10 +1298,11 @@ juce::String PresetManager::resolveResource (const juce::String& path, const juc
 
 bool PresetManager::isImportable (const juce::File& f)
 {
-    return f.existsAsFile() && f.hasFileExtension (juce::String (extension) + ";.timbre;" + packExtension + ";.zip");
+    return f.existsAsFile() && f.hasFileExtension (juce::String (extension) + ";.timbre;" + packExtension + ";.zip;" + setlistExtension);
 }
 
-PresetManager::ExportResult PresetManager::exportPack (const juce::Array<juce::File>& presetFiles, const juce::File& destination) const
+PresetManager::ExportResult PresetManager::exportPack (const juce::Array<juce::File>& presetFiles, const juce::File& destination,
+                                                      const juce::Array<juce::File>& setlistFiles) const
 {
     ExportResult result;
     juce::ZipFile::Builder zip;
@@ -1336,7 +1351,17 @@ PresetManager::ExportResult PresetManager::exportPack (const juce::Array<juce::F
         ++result.presets;
     }
 
-    if (result.presets == 0) { result.error = "No preset to export"; return result; }
+    for (const auto& file : setlistFiles)
+    {
+        auto xml = juce::XmlDocument::parse (file);
+        if (xml == nullptr || ! xml->hasTagName ("SETLIST")) continue;
+        const auto text = xml->toString();
+        zip.addEntry (new juce::MemoryInputStream (juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8()), true),
+                      9, "Setlists/" + file.getFileName(), juce::Time::getCurrentTime());
+        ++result.setlists;
+    }
+
+    if (result.presets == 0 && result.setlists == 0) { result.error = "No preset to export"; return result; }
     destination.deleteFile();
     juce::FileOutputStream out (destination);
     if (! out.openedOk() || ! zip.writeToStream (out, nullptr))
@@ -1350,7 +1375,7 @@ PresetManager::ExportResult PresetManager::exportPack (const juce::Array<juce::F
     return result;
 }
 
-void PresetManager::importPresetXml (juce::XmlElement& xml, const juce::String& wantedName, ImportResult& result)
+juce::String PresetManager::importPresetXml (juce::XmlElement& xml, const juce::String& wantedName, ImportResult& result)
 {
     xml.removeAttribute ("factoryVersion");
     auto clean = juce::File::createLegalFileName (wantedName.trim());
@@ -1360,16 +1385,48 @@ void PresetManager::importPresetXml (juce::XmlElement& xml, const juce::String& 
     auto target = getFolder().getChildFile (clean + extension);
     if (target.existsAsFile())
     {
-        auto existing = juce::XmlDocument::parse (target);
-        if (existing != nullptr && comparable (*existing) == comparable (xml))
-        {
-            result.unchanged.add (clean);
-            return;
-        }
+        const auto mine = comparable (xml);
+        for (const auto& f : sameNameFamily (getFolder(), clean, extension))
+            if (auto existing = juce::XmlDocument::parse (f); existing != nullptr && comparable (*existing) == mine)
+            {
+                result.unchanged.add (f.getFileNameWithoutExtension());
+                return f.getFileNameWithoutExtension();
+            }
         target = numbered (getFolder(), clean, extension);   // "Nome (2)"
     }
     xml.setAttribute ("presetName", target.getFileNameWithoutExtension());
-    if (xml.writeTo (target)) result.imported.add (target.getFileNameWithoutExtension());
+    if (! xml.writeTo (target)) { result.errors.add ("Could not save " + target.getFileName()); return {}; }
+    result.imported.add (target.getFileNameWithoutExtension());
+    return target.getFileNameWithoutExtension();
+}
+
+void PresetManager::importSetlistXml (juce::XmlElement& xml, const juce::String& wantedName,
+                                      const std::map<juce::String, juce::String>& presetNames, ImportResult& result)
+{
+    // preset que entrou como "Nome (2)": a musica passa a apontar para ele
+    for (auto* song : xml.getChildWithTagNameIterator ("SONG"))
+        if (const auto it = presetNames.find (song->getStringAttribute ("preset")); it != presetNames.end())
+            song->setAttribute ("preset", it->second);
+
+    auto clean = juce::File::createLegalFileName (wantedName.trim());
+    if (clean.isEmpty()) clean = "Imported setlist";
+    const auto folder = getSetlistFolder();
+    folder.createDirectory();
+    auto target = folder.getChildFile (clean + setlistExtension);
+    if (target.existsAsFile())
+    {
+        auto withoutName = [] (juce::XmlElement x) { x.removeAttribute ("name"); return x.toString(); };
+        const auto mine = withoutName (xml);
+        for (const auto& f : sameNameFamily (folder, clean, setlistExtension))
+            if (auto existing = juce::XmlDocument::parse (f); existing != nullptr && withoutName (*existing) == mine)
+            {
+                result.setlistsUnchanged.add (f.getFileNameWithoutExtension());
+                return;
+            }
+        target = numbered (folder, clean, setlistExtension);
+    }
+    xml.setAttribute ("name", target.getFileNameWithoutExtension());
+    if (xml.writeTo (target)) result.setlists.add (target.getFileNameWithoutExtension());
     else result.errors.add ("Could not save " + target.getFileName());
 }
 
@@ -1381,6 +1438,15 @@ PresetManager::ImportResult PresetManager::importFiles (const juce::Array<juce::
     for (const auto& file : files)
     {
         if (! isImportable (file)) { result.errors.add (file.getFileName() + ": not a BundFx preset"); continue; }
+
+        if (file.hasFileExtension (setlistExtension))
+        {
+            auto xml = juce::XmlDocument::parse (file);
+            if (xml == nullptr || ! xml->hasTagName ("SETLIST")) { result.errors.add (file.getFileName() + ": not a BundFx setlist"); continue; }
+            if (file.getParentDirectory() == getSetlistFolder()) { result.setlistsUnchanged.add (file.getFileNameWithoutExtension()); continue; }
+            importSetlistXml (*xml, file.getFileNameWithoutExtension(), {}, result);
+            continue;
+        }
 
         if (! file.hasFileExtension (juce::String (packExtension) + ";.zip"))
         {
@@ -1425,11 +1491,14 @@ PresetManager::ImportResult PresetManager::importFiles (const juce::Array<juce::
         };
 
         int found = 0;
+        std::map<juce::String, juce::String> presetNames;   // nome no pacote -> nome que ficou aqui
+        juce::Array<int> setlistEntries;
         for (int i = 0; i < zip.getNumEntries(); ++i)
         {
             const auto* entry = zip.getEntry (i);
             const auto entryName = entry->filename;
             if (entryName.startsWithIgnoreCase ("__MACOSX") || entry->uncompressedSize > kMaxPackEntry) continue;
+            if (entryName.endsWithIgnoreCase (setlistExtension)) { setlistEntries.add (i); continue; }
             if (! (entryName.endsWithIgnoreCase (extension) || entryName.endsWithIgnoreCase (".timbre"))) continue;
 
             std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
@@ -1448,8 +1517,20 @@ PresetManager::ImportResult PresetManager::importFiles (const juce::Array<juce::
                 if (local.isEmpty()) local = resolveResource (path, folder);
                 xml->setAttribute (attr, local);
             }
-            const auto shortName = fileNameOf (entryName);
-            importPresetXml (*xml, shortName.upToLastOccurrenceOf (".", false, false), result);
+            const auto packName = fileNameOf (entryName).upToLastOccurrenceOf (".", false, false);
+            if (const auto finalName = importPresetXml (*xml, packName, result); finalName.isNotEmpty())
+                presetNames[packName] = finalName;
+        }
+
+        // setlists depois dos presets, para saber com que nome cada preset ficou
+        for (const int i : setlistEntries)
+        {
+            std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (i));
+            if (in == nullptr) continue;
+            auto xml = juce::XmlDocument::parse (in->readEntireStreamAsString());
+            if (xml == nullptr || ! xml->hasTagName ("SETLIST")) continue;
+            ++found;
+            importSetlistXml (*xml, fileNameOf (zip.getEntry (i)->filename).upToLastOccurrenceOf (".", false, false), presetNames, result);
         }
         if (found == 0) result.errors.add (file.getFileName() + ": no BundFx presets inside");
     }

@@ -1929,12 +1929,36 @@ static int runPracticeTests (const juce::StringArray& args)
             const bool contained = ! GuitarProcessor::getAppFolder().getParentDirectory().getChildFile ("zz evil.wav").exists()
                                    && ev.imported.size() == 1 && ev.imported[0] == "zz share test (2)";
 
+            // setlist no pacote: vai junto, e a musica segue o preset que entrou com outro nome
+            juce::XmlElement show ("SETLIST");
+            show.setAttribute ("name", "zz share show");
+            show.createNewChildElement ("SONG")->setAttribute ("preset", "zz share test");
+            show.createNewChildElement ("SONG")->setAttribute ("preset", "01 Crystal Clean");
+            const auto showFile = tmp.getChildFile ("zz share show.setlist");
+            show.writeTo (showFile);
+            src.setCabUserIr ({});
+            setP (src, "amp_gain", 2.5f);   // preset diferente com o mesmo nome -> "zz share test (3)"
+            src.createStateXml()->writeTo (presetFile);
+            const auto showPack = tmp.getChildFile ("show.bundfxpack");
+            const auto exShow = pm.exportPack ({ presetFile, PresetManager::getFolder().getChildFile ("01 Crystal Clean.bundfx") }, showPack, { showFile });
+            const auto imShow = pm.importFiles ({ showPack });
+            auto importedShow = juce::XmlDocument::parse (PresetManager::getSetlistFolder().getChildFile ("zz share show.setlist"));
+            juce::StringArray songs;
+            if (importedShow != nullptr)
+                for (auto* s : importedShow->getChildWithTagNameIterator ("SONG")) songs.add (s->getStringAttribute ("preset"));
+            const auto showAgain = pm.importFiles ({ showPack });
+            const bool setlistOk = exShow.ok && exShow.setlists == 1 && exShow.presets == 2 && imShow.setlists.size() == 1
+                                   && songs.joinIntoString ("|") == "zz share test (3)|01 Crystal Clean"
+                                   && showAgain.setlists.isEmpty() && showAgain.setlistsUnchanged.size() == 1;
+            for (const auto& f : PresetManager::getSetlistFolder().findChildFiles (juce::File::findFiles, false, "zz share show*")) f.deleteFile();
+
             for (const auto& f : PresetManager::getFolder().findChildFiles (juce::File::findFiles, false, "zz share test*")) f.deleteFile();
             for (const auto& f : GuitarProcessor::getIrFolder().getChildFile ("Imported").findChildFiles (juce::File::findFiles, false, "zz *")) f.deleteFile();
             evilIr.deleteFile();
             tmp.deleteRecursively();
             check (arrived && noDuplicates && warns && contained,
                    "Compartilhar: pacote leva o IR; importar copia para IRs\\Imported; reimportar nao duplica; IR faltando e avisado; zip nao escreve fora da pasta");
+            check (setlistOk, "Compartilhar setlist: vai no pacote com os presets; musica segue o preset renomeado (\"zz share test (3)\"); reimportar nao duplica");
         }
         const auto badIds = pm.unknownFactoryParamIds();
         check (badIds.isEmpty(), "Presets de fabrica so usam parametros que existem" + (badIds.isEmpty() ? juce::String() : ": " + badIds.joinIntoString (", ")));
