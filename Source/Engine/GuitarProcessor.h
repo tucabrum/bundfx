@@ -1,0 +1,346 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <map>
+#include "Params.h"
+#include "../DSP/NoiseGate.h"
+#include "../DSP/DriveModule.h"
+#include "../DSP/OverdriveModule.h"
+#include "../DSP/AmpModule.h"
+#include "../DSP/CabModule.h"
+#include "../DSP/DelayModule.h"
+#include "../DSP/ReverbModule.h"
+#include "../DSP/ModModule.h"
+#include "../DSP/CompModule.h"
+#include "../DSP/EqModule.h"
+#include "../DSP/PitchModule.h"
+#include "../DSP/WahModule.h"
+#include "Looper.h"
+#include "MidiMap.h"
+#include "PlayAlong.h"
+#include "DrumMachine.h"
+#include "../DSP/PitchDetector.h"
+
+namespace timbre
+{
+using ChainOrder = std::array<ModuleId, kNumModules>;
+
+/** Motor de audio do BundFx. E um AudioProcessor para poder virar VST3 no futuro sem reescrever nada. */
+class GuitarProcessor : public juce::AudioProcessor,
+                        private juce::AudioProcessorValueTreeState::Listener,
+                        private juce::AsyncUpdater
+{
+public:
+    GuitarProcessor();
+    ~GuitarProcessor() override;
+
+    //==============================================================================
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+    /** A tela fica fora do motor (o renderizador nao tem interface): o plugin VST3 registra aqui
+        como criar o editor. */
+    static inline std::function<juce::AudioProcessorEditor* (GuitarProcessor&)> editorFactory;
+    juce::AudioProcessorEditor* createEditor() override { return editorFactory ? editorFactory (*this) : nullptr; }
+    bool hasEditor() const override { return editorFactory != nullptr; }
+    const juce::String getName() const override { return "BundFx"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return {}; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    //==============================================================================
+    juce::AudioProcessorValueTreeState apvts;
+
+    ChainOrder getOrder() const;
+    void setOrder (const ChainOrder&);
+
+    void setCabUserIr (const juce::File&);
+    /** Recarrega o IR do gabinete e a captura NAM imediatamente (uso offline, sem loop de mensagens). */
+    void updateCabImpulseNow() { refreshResources (true); }
+    juce::String getCabUserIrPath() const;
+    MicSetup getMicSetup();
+    juce::AudioBuffer<float> getCabImpulse() const { return cab.getCurrentImpulse(); }
+
+    /** Captura NAM do Amp (.nam): carrega em segundo plano e muda o canal para Capture. */
+    void setAmpCapture (const juce::File&);
+    juce::String getAmpCapturePath() const { return apvts.state.getProperty (ids::ampCapturePath).toString(); }
+    struct CaptureStatus
+    {
+        juce::String file, description, error;
+        bool loading = false, loaded = false, resampling = false;
+        double modelRate = 0.0;
+    };
+    CaptureStatus getCaptureStatus() const { const juce::ScopedLock sl (captureStatusLock); return captureStatus; }
+
+    /** Reamp: toca um DI (WAV da guitarra limpa) em loop NO LUGAR da entrada da interface, para
+        ouvir na hora o que cada knob, preset, captura ou mic faz. Carrega em segundo plano. */
+    void startReamp (const juce::File& diFile);
+    void stopReamp();
+    bool isReamping() const noexcept { return reampOn.load(); }
+    struct ReampStatus { juce::String name, error; bool loading = false, active = false; double seconds = 0, position = 0; };
+    ReampStatus getReampStatus() const;
+    /** Pastas onde o menu procura DIs: Documentos/BundFx/DI e "DI de teste". */
+    static juce::Array<juce::File> findDiFiles();
+    static juce::File getDiFolder() { return getAppFolder().getChildFile ("DI"); }
+    static juce::File getCapturesFolder() { return getAppFolder().getChildFile ("Captures"); }
+    static juce::File getIrFolder() { return getAppFolder().getChildFile ("IRs"); }
+    /** Cria Captures, IRs e DI dentro de Documentos/BundFx (com um LEIA-ME em cada). */
+    static void ensureUserFolders();
+    void clearAmpCapture();
+    void clearCabUserIr();
+
+    /** Estado completo (parametros + ordem + IR) como XML, usado por presets e sessao. */
+    std::unique_ptr<juce::XmlElement> createStateXml();
+    void restoreStateXml (const juce::XmlElement&);
+
+    //==============================================================================
+    // Cenas: ate 4 versoes do mesmo preset (blocos ligados/desligados e todos os knobs), trocadas
+    // sem o corte de troca de preset e sem cortar as caudas. Ficam dentro do estado (filho SCENES),
+    // entao vao junto nos presets, no A/B, no desfazer e na sessao da DAW. A ordem da cadeia, o IR
+    // e a captura NAM sao do preset (iguais em todas as cenas); entrada (canal e ganho) tambem.
+    static constexpr int kNumScenes = 4;
+    int getCurrentScene() const;
+    /** Troca de cena (thread de mensagens). Uma cena vazia nasce como copia do som atual. */
+    void selectScene (int index);
+    bool isSceneUsed (int index) const;
+    juce::String getSceneName (int index) const;
+    void setSceneName (int index, const juce::String& name);
+    /** Copia a cena atual (como esta agora) para outra. */
+    void copyCurrentSceneTo (int index);
+    /** Esvazia uma cena (nao a atual): da proxima vez ela nasce como copia. */
+    void clearScene (int index);
+    /** Todas as cenas vazias, cena 1 atual (o som nao muda). */
+    void resetScenes();
+    static bool isSceneParam (const juce::String& paramId) { return paramId != ids::inChannel && paramId != ids::inGain; }
+    /** Delay/reverb que a cena desligou continuam com os ajustes antigos enquanto a cauda soa
+        ("spillover"); os da cena nova entram quando a cauda acaba, quando o bloco e ligado ou
+        quando o painel dele e aberto. A tela chama isto ~30x/s. */
+    void updateSceneSpillover();
+    void flushSceneSpillover (ModuleId m);
+
+    /** Ordem como texto ("pit,cmp,wah,..."); blocos que faltarem entram nos lugares padrao. */
+    static juce::String orderToString (const ChainOrder&);
+    static ChainOrder orderFromString (const juce::String&);
+    static const ChainOrder& defaultOrder();
+
+    //==============================================================================
+    // Medidores e afinador
+    float takeInputPeak()  noexcept { return inputPeak.exchange (0.0f); }
+    float takeOutputPeak() noexcept { return outputPeak.exchange (0.0f); }
+    bool  isGateOpen()    const noexcept { return gateOpen.load(); }
+    const CaptureRing& getTunerRing() const noexcept { return tunerRing; }
+    void setTunerMute (bool m) noexcept { tunerMute = m; }
+    double getCurrentSampleRate() const noexcept { return currentSampleRate.load(); }
+    float getCompGainReductionDb() const noexcept { return comp.getGainReductionDb(); }
+    float getPitchLatencyMs() const noexcept { return pitch.getLatencyMs(); }
+    float getPitchLatencyMsFor (int mode, int engine) const noexcept
+    {
+        if (mode == 2) return 0.0f;
+        const double sr = currentSampleRate.load();
+        if (engine == 1) return (float) ((sr > 60000.0 ? 4096.0 : 2048.0) * 1000.0 / sr);
+        const float semis = mode == 0 ? 12.0f : std::abs (apvts.getRawParameterValue (ids::pitSemis)->load());
+        return 0.5f * (semis <= 2.5f ? 20.0f : (semis <= 7.5f ? 26.0f : 34.0f));
+    }
+    float getWahPosition() const noexcept { return wah.getCurrentPosition(); }
+    Looper looper;
+    MidiMap midiMap { *this };
+    PlayAlong playAlong;
+    DrumMachine drums;
+    /** Musica e bateria entram na gravacao? (o que voce ouve, ou so a guitarra) */
+    std::atomic<bool> playAlongInRecording { true }, drumsInRecording { false };
+    /** Bateria segue a musica do Play along (andamento detectado, comeca/para junto). */
+    std::atomic<bool> drumSync { false };
+    /** Maior reducao do limitador de saida desde a ultima leitura (dB); zera ao ler. */
+    float takeLimiterReductionDb() noexcept { return limiterReductionDb.exchange (0.0f); }
+    std::atomic<float> limiterReductionDb { 0.0f };
+
+    //==============================================================================
+    // Gravacao
+    juce::File startRecording (bool includeDI);
+    void stopRecording();
+    bool isRecording() const noexcept { return activeWet.load() != nullptr; }
+    double getRecordedSeconds() const noexcept;
+    juce::File getLastRecording() const { return lastRecording; }
+    static juce::File getAppFolder();
+    static juce::File getRecordingsFolder()
+    {
+        // Ate a v3 a pasta se chamava "Gravacoes": renomeia uma vez, sem perder nada
+        const auto folder = getAppFolder().getChildFile ("Recordings");
+        const auto legacy = getAppFolder().getChildFile ("Gravacoes");
+        if (legacy.isDirectory() && ! folder.exists()) legacy.moveFileTo (folder);
+        return folder;
+    }
+
+private:
+    void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void handleAsyncUpdate() override { refreshResources (false); }
+    void refreshResources (bool synchronous);
+    static const juce::StringArray& cabImpulseParams();
+    void syncCapture (bool synchronous);
+    void pushParametersToModules();
+    void processModule (ModuleId, juce::AudioBuffer<float>&);
+    juce::ValueTree sceneTree (int index) const;
+    void storeCurrentScene();
+    std::map<juce::String, float> spillover;   // valores da cena atual ainda nao aplicados (bloco com cauda)
+    static ModuleId moduleOfParam (const juce::String& id, bool& found);
+    void resetModule (ModuleId);
+
+    static uint64_t packOrder (const ChainOrder&);
+    static ChainOrder unpackOrder (uint64_t);
+    static ChainOrder legacyOrder (uint32_t);
+    static ChainOrder completeOrder (std::vector<ModuleId>);
+    static bool hasTrails (ModuleId m) { return m == ModuleId::delay || m == ModuleId::delay2 || m == ModuleId::reverb; }
+
+    std::atomic<float>* p (const juce::String& id) { return apvts.getRawParameterValue (id); }
+
+    // ponteiros crus para os parametros (leitura sem lock na thread de audio)
+    std::atomic<float> *inChannel, *inGain, *gateOn, *gateThresh, *gateRelease, *outLevel;
+    std::atomic<float> *drvType, *drvGain, *drvTone, *drvLevel, *drvBass, *drvMid, *drvTreble, *drvStarve;
+    std::atomic<float> *odType, *odDrive, *odTone, *odLevel;
+    std::atomic<float> *ampChannel, *ampGain, *ampBass, *ampMid, *ampTreble, *ampPresence, *ampMaster;
+    std::atomic<float> *cabLowCut, *cabHighCut, *cabMix, *cabLevel;
+    struct DelayParams { std::atomic<float> *mode, *time, *feedback, *mix, *tone, *mod; };
+    struct ModParams   { std::atomic<float> *mode, *rate, *depth, *mix, *texture, *pattern; };
+    struct EqParams    { std::atomic<float> *low, *lowMid, *mid, *highMid, *high, *lowCut, *highCut, *level; };
+    std::array<DelayParams, 2> dlyP {};
+    std::array<ModParams, 2> modP {};
+    std::array<EqParams, 2> eqP {};
+    std::atomic<float> *revType, *revDecay, *revPreDelay, *revSize, *revTone, *revMix;
+    std::atomic<float> *cmpSustain, *cmpAttack, *cmpBlend, *cmpLevel;
+    std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix;
+    std::atomic<float> *wahMode, *wahPos, *wahSens, *wahRate, *wahQ, *wahMix;
+    std::array<std::atomic<float>*, kNumModules> bypass {};
+
+    NoiseGate gate;
+    DriveModule drive;
+    OverdriveModule overdrive;
+    AmpModule amp;
+    CabModule cab;
+    DelayModule delay, delay2;
+    ReverbModule reverb;
+    ModModule mod, mod2;
+    CompModule comp;
+    EqModule eq, eq2;
+    PitchModule pitch;
+    WahModule wah;
+
+    std::atomic<uint64_t> packedOrder;
+    std::array<juce::SmoothedValue<float>, kNumModules> moduleMix;
+    std::array<std::atomic<bool>, kNumModules> moduleActive {};   // lido tambem pela tela (fim da cauda)
+    std::array<int, kNumModules> tailSilence {};   // amostras seguidas de silencio na cauda (delay/reverb desligados)
+    std::vector<float> rampGains;
+    // troca de preset: abaixa a entrada da cadeia por alguns ms para nao estalar; caudas continuam
+    std::atomic<bool> stateSwitched { false };
+    juce::SmoothedValue<float> switchDuck { 1.0f };
+    bool duckGoingDown = false;
+    juce::AudioBuffer<float> scratch, dryCopy, loopTemp, practiceRec, practiceMon;
+    juce::int64 midiSampleClock = 0;
+    bool drumsStartedBySync = false;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inGainSm { 1.0f }, outGainSm { 1.0f };
+    float limiterGain = 1.0f, limiterRelease = 0.0003f;
+    juce::SmoothedValue<float> muteSm { 1.0f };
+
+    std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
+    std::atomic<bool> gateOpen { true }, tunerMute { false };
+    std::atomic<double> currentSampleRate { 44100.0 };
+    CaptureRing tunerRing;
+
+    // gravacao
+    juce::TimeSliceThread recThread { "BundFx recording" };
+    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> wetWriter, dryWriter;
+    std::atomic<juce::AudioFormatWriter::ThreadedWriter*> activeWet { nullptr }, activeDry { nullptr };
+    juce::CriticalSection writerLock;
+    std::atomic<juce::int64> recordedSamples { 0 };
+    juce::File lastRecording;
+
+    // reamp
+    struct ReampSource { juce::AudioBuffer<float> audio; double rate = 0; juce::String name; juce::File file; };
+    mutable juce::SpinLock reampLock;
+    std::shared_ptr<ReampSource> reampSource;
+    std::atomic<bool> reampOn { false };
+    std::atomic<juce::int64> reampPos { 0 };
+    mutable juce::CriticalSection reampStatusLock;
+    juce::String reampError;
+    bool reampLoading = false;
+    void reloadReampIfRateChanged();
+
+    // captura NAM: carregada numa thread propria (o pool e destruido antes do amp: espera o trabalho acabar)
+    juce::String requestedCapture;
+    std::atomic<int> captureGeneration { 0 };
+    mutable juce::CriticalSection captureStatusLock;
+    CaptureStatus captureStatus;
+    juce::ThreadPool captureLoader { 1 };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GuitarProcessor)
+};
+
+//==============================================================================
+/** Presets salvos como arquivos .bundfx (XML) em Documentos/BundFx/Presets (le tambem os .timbre antigos). */
+class PresetManager
+{
+public:
+    explicit PresetManager (GuitarProcessor& p) : processor (p) { ensureFactoryPresets(); }
+
+    static juce::File getFolder() { return GuitarProcessor::getAppFolder().getChildFile ("Presets"); }
+    static constexpr const char* extension = ".bundfx";
+
+    juce::Array<juce::File> getPresetFiles() const;
+    /** So os presets que o usuario salvou ou importou (sem os de fabrica). */
+    juce::Array<juce::File> getUserPresetFiles() const;
+    bool save (const juce::String& name);
+    bool load (const juce::File& file);
+    bool remove (const juce::File& file);
+    void restoreFactoryPresets (bool onlyOutdated = false, bool recreateDeleted = false);
+    /** Ids dos presets de fabrica (e das cenas deles) que nao existem como parametro: erro de digitacao. */
+    juce::StringArray unknownFactoryParamIds() const;
+
+    //------------------------------------------------------------------------------
+    // Compartilhar: um pacote .bundfxpack e um zip com Presets/*.bundfx e os arquivos que eles usam
+    // (IRs/, Captures/). Dentro do pacote o caminho do IR/captura vira "pack:IRs/arquivo.wav".
+    static constexpr const char* packExtension = ".bundfxpack";
+    /** Aceita .bundfx/.timbre (preset solto) e .bundfxpack/.zip (pacote). */
+    static bool isImportable (const juce::File& f);
+
+    struct ExportResult
+    {
+        bool ok = false;
+        int presets = 0, files = 0;
+        juce::StringArray missing;   // IR/captura que o preset usa mas nao existe neste PC (o pacote vai sem)
+        juce::String error;
+    };
+    ExportResult exportPack (const juce::Array<juce::File>& presetFiles, const juce::File& destination) const;
+
+    struct ImportResult
+    {
+        juce::StringArray imported;  // nomes como ficaram na lista (com " (2)" se ja havia outro diferente)
+        juce::StringArray unchanged; // ja existiam iguais
+        int files = 0;               // IRs/capturas copiados
+        juce::StringArray errors;
+    };
+    ImportResult importFiles (const juce::Array<juce::File>& files);
+
+    /** IR e captura que o preset atual usa e nao foram encontrados (o som cai no gabinete 4x12 / canal Crunch). */
+    juce::StringArray missingResources() const;
+
+    juce::String currentName;
+
+private:
+    void ensureFactoryPresets();
+    /** Caminho que nao existe aqui (preset vindo de outro PC): procura um arquivo com o mesmo nome
+        na pasta de IRs/capturas. Devolve o caminho achado, ou o original. */
+    static juce::String resolveResource (const juce::String& path, const juce::File& folder);
+    void importPresetXml (juce::XmlElement& xml, const juce::String& wantedName, ImportResult& result);
+    GuitarProcessor& processor;
+};
+
+} // namespace timbre

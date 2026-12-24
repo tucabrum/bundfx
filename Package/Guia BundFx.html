@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BundFx — Guia rápido</title>
+<style>
+  :root { --bg:#121418; --panel:#1b1e23; --line:#2a2e35; --text:#e9eaec; --dim:#9aa0aa; --faint:#6c717a;
+          --purple:#9b87f5; --green:#4cc38a; --orange:#f5a623; --red:#e5533d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background: radial-gradient(ellipse at top, #262a31 0%, var(--bg) 55%, #0d0e11 100%) fixed;
+         color:var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 28px 80px; }
+  header { display:flex; align-items:center; gap:16px; margin-bottom: 8px; }
+  header svg { width:64px; height:30px; }
+  h1 { font: 700 40px/1 Bahnschrift, "Segoe UI", sans-serif; margin:0; letter-spacing:.5px; }
+  h1 span { background: linear-gradient(90deg, var(--purple), var(--green)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { color:var(--dim); margin: 4px 0 36px; }
+  h2 { font: 600 22px Bahnschrift, "Segoe UI", sans-serif; margin: 44px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { color: #d4d6da; }
+  ol, ul { padding-left: 22px; }
+  li { margin: 6px 0; }
+  code, kbd { font: 14px Consolas, monospace; background:#0f1114; border:1px solid var(--line); border-radius:5px; padding:1px 6px; color:var(--text); }
+  .box { background: var(--panel); border:1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 16px 0; }
+  .warn { border-left: 4px solid var(--orange); }
+  .tip { border-left: 4px solid var(--green); }
+  table { border-collapse: collapse; width:100%; margin: 10px 0; }
+  td, th { text-align:left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--faint); font-weight:600; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
+  td:first-child { white-space: nowrap; }
+  nav { columns: 2; font-size: 15px; }
+  nav a { color: var(--dim); text-decoration: none; display:block; padding: 2px 0; }
+  nav a:hover { color: var(--text); }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; border:1px solid var(--line); color:var(--dim); margin-left:6px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 64 30" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#f5a623"/><stop offset=".35" stop-color="#e5533d"/><stop offset=".7" stop-color="#9b87f5"/><stop offset="1" stop-color="#4cc38a"/></linearGradient></defs>
+      <path d="M4 8 C 6 22, 14 24, 22 18 C 26 15, 29 11, 32 11 C 35 11, 38 15, 42 18 C 50 24, 58 22, 60 8" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <h1>Bund<span>Fx</span></h1>
+  </header>
+  <p class="lead">Pedaleira de guitarra para o computador: amp, gabinete, overdrive e distorção (13 modelos), efeitos (10 modulações, incluindo rotary e uni-vibe; segundo delay, modulação e EQ), cenas, looper, afinador, tocar junto com músicas, capturas de amp reais (NAM) e modo palco. Versão 0.7.</p>
+
+  <nav>
+    <a href="#pacote">1. O que vem no pacote</a>
+    <a href="#requisitos">2. O que você precisa</a>
+    <a href="#abrir">3. Abrir pela primeira vez</a>
+    <a href="#audio">4. Configurar o áudio</a>
+    <a href="#tour">5. Tour pela tela</a>
+    <a href="#pratica">6. Looper, tocar junto e bateria</a>
+    <a href="#palco">7. Modo palco e setlists</a>
+    <a href="#midi">8. Pedais e controladores MIDI</a>
+    <a href="#vst3">9. Usar como plugin (VST3)</a>
+    <a href="#arquivos">10. Onde ficam seus arquivos</a>
+    <a href="#atalhos">11. Atalhos de teclado</a>
+    <a href="#problemas">12. Se algo der errado</a>
+  </nav>
+
+  <h2 id="pacote">1. O que vem no pacote</h2>
+  <p>O BundFx vem de dois jeitos — escolha um:</p>
+  <ul>
+    <li><b><code>BundFx-0.8.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
+    <li><b><code>BundFx-0.8.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
+  </ul>
+
+  <h2 id="requisitos">2. O que você precisa</h2>
+  <ul>
+    <li><b>Windows 10 ou 11 (64 bits).</b></li>
+    <li><b>Uma interface de áudio</b> onde ligar a guitarra (pedaleira com USB, ou interfaces tipo Behringer, Focusrite, M-Audio...).</li>
+    <li><b>O driver ASIO da sua interface</b>, instalado pelo site do fabricante. É ele que deixa o atraso baixo o bastante para tocar.
+      <ul>
+        <li>BOSS ME-80: o driver do ME-80 fica na página de suporte/downloads do ME-80, no site da BOSS.</li>
+        <li>Behringer, Focusrite e outras: procure “driver ASIO” + o modelo da interface no site do fabricante.</li>
+      </ul>
+    </li>
+    <li>Fones ou caixas ligados na <b>saída da interface</b> (não no PC), para ouvir sem atraso.</li>
+  </ul>
+  <div class="box tip">Sem interface ainda? Dá para abrir e explorar com o áudio do Windows, mas o atraso fica alto demais para tocar com conforto.</div>
+
+  <h2 id="abrir">3. Abrir pela primeira vez</h2>
+  <ol>
+    <li>Com o instalador: rode <code>BundFx-0.8.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
+    <li>Com o .zip: descompacte numa pasta sua (por exemplo <code>Documentos\BundFx app</code>), sem rodar de dentro do .zip, e dê dois cliques em <code>BundFx.exe</code>.</li>
+    <li>O Windows pode mostrar <b>“O Windows protegeu o computador”</b>. Isso aparece com qualquer programa novo que não tem assinatura digital paga. Clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>. Só na primeira vez (vale para o instalador também).</li>
+    <li>Se a BOSS ME-80 não estiver ligada, aparece um aviso. Escolha <b>Open audio settings</b> para configurar sua interface (próximo item).</li>
+  </ol>
+  <div class="box warn"><b>Comece com o volume baixo</b> na interface/fones. Por segurança, a entrada fica desligada até você escolher a interface — isso evita microfonia com o microfone do notebook.</div>
+
+  <h2 id="audio">4. Configurar o áudio</h2>
+  <p>Clique em <b>Audio settings</b> (canto inferior direito):</p>
+  <ol>
+    <li><b>Audio device type:</b> escolha <b>ASIO</b>.</li>
+    <li><b>Device:</b> a sua interface.</li>
+    <li><b>Active input channels:</b> marque a entrada onde está a guitarra.</li>
+    <li><b>Audio buffer size:</b> comece em <b>128</b>. Se ouvir estalos, suba para 256. Quanto menor, menos atraso.</li>
+  </ol>
+  <p>A barra de baixo mostra o atraso total (<i>latency</i>) e o uso de CPU. Abaixo de ~12 ms fica bem natural para tocar. O BundFx lembra a configuração na próxima vez.</p>
+  <p>Se a guitarra está só num lado (entrada 1 ou 2), clique no bloco <b>INPUT</b> e escolha o canal certo (Left, Right ou Sum).</p>
+
+  <h2 id="tour">5. Tour pela tela</h2>
+  <h3>A cadeia de sinal</h3>
+  <ul>
+    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
+    <li><b>Delay 2, Mod 2 e EQ 2</b> são segundas cópias, com ajustes próprios. Exemplos: um <i>slapback</i> curto (Delay 2) junto com um delay longo; phaser + chorus; um EQ antes do Amp (aperta o grave do high gain, empurra o médio no solo) e outro no fim. Começam desligados, e com <b>Hide unused</b> só aparecem quando você liga.</li>
+    <li><b>Mod</b> tem 10 modos: Chorus, Phaser, Tremolo, Flanger, Vibrato, <b>Rotary</b> (caixa giratória de órgão — Rate ~0,8 Hz = lento, ~6,5 Hz = rápido; troque o Rate por cena e ela acelera/freia como a de verdade), <b>Uni-Vibe</b> (o “vibe” pulsante dos anos 60), <b>Ensemble</b> (chorus de três vozes, largo), <b>Harmonic tremolo</b> (graves e agudos pulsando em oposição) e <b>Pattern tremolo</b> (picota o som em ritmo: escolha o padrão e use <b>Tap</b> no tempo da música). A dica embaixo dos knobs explica o que cada um faz em cada modo.</li>
+    <li><b>Overdrive</b> (5 modelos): <i>Mid-hump</i> (o overdrive verde clássico, empurra os médios), <i>Transparent</i> (mantém o timbre da guitarra), <i>Blues</i> (aberto e suave), <i>Clean boost</i> (só volume, até +20 dB) e <i>Treble booster</i> (o booster de germânio dos anos 60; o Tone vira <b>Range</b>). Use na frente de um amp já crocante, ou empurrando a Distortion.</li>
+    <li><b>Distortion</b> (8 modelos): <i>Classic</i>, <i>Metal</i>, <i>Fuzz</i>, <i>Big Muff</i> (sustain enorme), <i>Swedish chainsaw</i> (o pedal sueco do death metal, tudo no máximo), <i>Modern high-gain</i> (apertado, com EQ de 3 bandas no lugar do Tone), <i>Octave fuzz</i> (oitava acima: melhor no captador do braço, notas soltas acima da casa 12) e <i>Gated fuzz</i> (bateria morrendo; o <b>Starve</b> diz o quanto ela está fraca). Todos os modelos têm o volume compensado: subir o Gain muda o timbre, não estoura o volume.</li>
+    <li>Presets antigos que usavam o bloco “Drive” abrem sozinhos no bloco certo (Overdrive → bloco Overdrive; Distortion e Fuzz → bloco Distortion), com o mesmo som.</li>
+    <li><b>Clique</b> num bloco para ver os ajustes. O <b>ponto colorido</b> no canto liga e desliga.</li>
+    <li><b>Arraste</b> um bloco para mudar a ordem (ex.: drive depois do amp).</li>
+    <li><b>Hide unused</b> esconde os blocos desligados para a tela ficar limpa; <b>Show all</b> mostra de novo.</li>
+    <li>Duplo clique num knob volta ao valor padrão.</li>
+  </ul>
+  <h3>Presets</h3>
+  <ul>
+    <li>Vêm 23 timbres prontos (limpos, crunch, solo, fuzz, ambient, funk, blues, metal...) — incluindo o <b>14 First Amp (Teen)</b>, uma piada: o primeiro amplificador de um adolescente, com tudo no talo, médio zerado e EQ “sorriso”. Os presets 15 a 19 (Blues Breaker, Treble Boost Rock, Muff Sustain, Swedish Death, Modern Metal) mostram os pedais novos, o <b>20 Live Scenes</b> mostra as cenas, e o <b>21 Rotary Speaker</b> (cenas Slow/Fast) e o <b>22 Vibe Lead</b> mostram as modulações novas. O <b>23 Violin Lead</b> é o lead “de violino” texano dos anos 90 (fuzz → overdrive → Marshall, tom fechado, dois delays), com cenas Lead, Intro e Rhythm. Troque pela lista ou pelas setas <kbd>←</kbd> <kbd>→</kbd>.</li>
+    <li><b>Save</b> grava por cima, <b>Save as</b> cria um novo, <b>Delete</b> manda para a Lixeira.</li>
+    <li><b>Undo / Redo</b> desfazem qualquer ajuste. <b>A / B</b> compara duas versões do mesmo som.</li>
+  </ul>
+  <h3>Trocar presets com os amigos</h3>
+  <ul>
+    <li><b>Share → Export</b> cria um arquivo <code>.bundfxpack</code> (na Área de Trabalho, por padrão) com o preset atual, ou com <b>todos os seus presets</b>, e já leva junto o <b>IR</b> do gabinete e a <b>captura NAM</b> que eles usam. Mande pelo WhatsApp, e-mail ou pen drive.</li>
+    <li>Para abrir o que recebeu: <b>arraste o arquivo para a janela do BundFx</b> (ou <b>Share → Import presets...</b>). Vale <code>.bundfxpack</code>, <code>.zip</code> e <code>.bundfx</code> soltos. Os IRs e capturas vão para <code>IRs\Imported</code> e <code>Captures\Imported</code>; se você importar o mesmo pacote de novo, nada é duplicado; se já houver um preset diferente com o mesmo nome, o novo entra como “Nome (2)”.</li>
+    <li>A lista de presets acompanha a pasta <code>Documentos\BundFx\Presets</code> sozinha: arquivo copiado ou apagado ali aparece/some em um segundo, sem reiniciar.</li>
+    <li>Se um preset usa um IR ou captura que não está neste PC, a barra de baixo avisa (“Missing IR ...”) e o som cai no gabinete 4x12 / canal Crunch. Ponha o arquivo em <code>IRs</code> ou <code>Captures</code> (em qualquer subpasta, com o mesmo nome) e abra o preset de novo.</li>
+  </ul>
+  <h3>Cenas</h3>
+  <p>Cada preset tem até <b>4 cenas</b> (botões <b>SCENES</b>, acima dos blocos): versões do mesmo som com blocos ligados/desligados e knobs diferentes — por exemplo <i>Base</i>, <i>Solo</i> (overdrive + delay + um pouco mais de volume), <i>Limpo</i> e <i>Solo atmosférico</i>. Trocar de cena <b>não corta o som</b> (trocar de preset dá um pequeno corte), e o delay e o reverb da cena anterior terminam de soar naturalmente.</p>
+  <ul>
+    <li>Clique numa cena (ou <kbd>F1</kbd>–<kbd>F4</kbd>, ou um pedal MIDI). Uma cena vazia nasce como cópia do som atual; depois é só mexer: o que você ajusta fica na cena em que você está.</li>
+    <li><b>Save</b> guarda as 4 cenas no preset. O preset sempre abre na cena 1.</li>
+    <li>Botão direito numa cena: <b>Rename</b> (ex.: “Solo”), copiar a cena atual para ela, esvaziar, ou <b>MIDI learn</b> para um pedal.</li>
+    <li>Ficam iguais em todas as cenas: a ordem dos blocos, o IR do gabinete, a captura NAM e o ganho/canal de entrada.</li>
+  </ul>
+  <div class="box tip"><b>Para solos:</b> crie uma cena “Solo” com o Overdrive ligado (Mid-hump com Drive baixo e Level alto, ou Clean boost), o delay ligado e o <b>Output</b> 2 a 3 dB mais alto. Um pisão e pronto, sem corte.</div>
+  <h3>Capturas de amp reais (NAM)</h3>
+  <p>No bloco <b>Amp</b>, <b>Load capture...</b> carrega uma captura <code>.nam</code> (Neural Amp Modeler) — o som de um amplificador de verdade, gravado e “aprendido” por uma rede neural. Há milhares grátis em <b>tone3000.com</b>. Guarde-as em <code>Documentos\BundFx\Captures</code> (subpastas viram submenus) e elas aparecem direto no menu. <b>Gain</b> é o quanto você empurra a entrada da captura, <b>Bass/Mid/Treble/Presence</b> ajustam depois, <b>Master</b> é o volume.</p>
+  <div class="box tip">Capturas “full rig” já incluem o gabinete: nesse caso, desligue o bloco <b>Cab</b>. Capturas “amp only” (ou “DI”) pedem o gabinete ligado.</div>
+  <h3>Gabinete: IRs e sala 3D</h3>
+  <p>No bloco <b>Cab</b>, <b>Load IR...</b> lista os IRs (arquivos <code>.wav</code> de resposta de gabinete) da pasta <code>Documentos\BundFx\IRs</code>, ou <b>Browse...</b> para pegar de outro lugar.</p>
+  <p>À esquerda fica a <b>sala</b>: o alto-falante em 3D com os microfones. <b>Arraste o microfone</b> para os lados (centro do cone = mais brilho; borda = mais escuro) e para frente/trás (colado = mais grave, o “efeito de proximidade”). Escolha o tipo: <b>Dynamic</b> (o clássico), <b>Condenser</b> (mais aberto) ou <b>Ribbon</b> (mais macio). <b>Mic 2</b> liga um segundo microfone para misturar (nível no knob <b>Mic 2 level</b>). O knob <b>Room</b> acrescenta os microfones de ambiente, e o tamanho da sala (Small/Medium/Large) muda a reverberação natural. Duplo clique num mic volta à posição padrão.</p>
+  <h3>Gravar</h3>
+  <p><b>Record</b> grava um WAV do que você toca. Marque <b>Record DI</b> para também gravar a guitarra limpa (útil para trocar o timbre depois). <b>Open folder</b> abre a pasta das gravações.</p>
+  <h3>Afinador</h3>
+  <p><b>Tuner</b> (ou tecla <kbd>T</kbd>). Pode deixar a saída muda enquanto afina.</p>
+
+  <h2 id="pratica">6. Looper, tocar junto e bateria</h2>
+  <p>A faixa de baixo tem três abas:</p>
+  <table>
+    <tr><th>Aba</th><th>Como usar</th></tr>
+    <tr><td><b>Looper</b></td><td><b>Rec</b> começa a gravar, <b>Loop it</b> fecha o loop e já toca, <b>Dub</b> grava camadas por cima. <b>Undo</b> tira a última camada, <b>Clear</b> apaga. Teclas <kbd>R</kbd> e <kbd>P</kbd>.</td></tr>
+    <tr><td><b>Play along</b></td><td><b>Open</b> (ou arraste um MP3/WAV/FLAC para a janela) e toque junto. <b>Speed</b> deixa a música mais lenta (até 50%) <i>sem mudar o tom</i>. Arraste na onda para marcar um trecho e repetir em loop; duplo clique tira o loop. <kbd>Espaço</kbd> toca/pausa.<br>
+      <b>Tools</b> abre mais ajustes: <b>Key</b> muda o tom da música (de −6 a +6 semitons, sem mudar a velocidade — bom para afinações diferentes); <b>Guitar cut</b> abaixa a guitarra original; <b>Tempo</b> mostra o BPM detectado (os botões <b>½</b> e <b>×2</b> corrigem se ele pegou a metade ou o dobro); <b>Drums follow the song</b> faz a bateria do BundFx tocar junto, no andamento e na batida da música.</td></tr>
+    <tr><td><b>Drums</b></td><td>Metrônomo (<b>Click</b>, com 2/4 a 7/4) ou batidas <b>Rock, Funk, Shuffle e Half-time</b>. Ajuste o andamento ou clique <b>Tap</b> no ritmo.</td></tr>
+  </table>
+  <p><b>In rec</b> decide se a música / a bateria entram na gravação do botão Record.</p>
+  <div class="box tip"><b>Guitar cut</b> funciona quando a guitarra está aberta para um lado da mixagem (o mais comum em rock). Guitarras no centro, junto com a voz, não dão para separar desse jeito — o BundFx avisa quando a música tem pouca guitarra nos lados.</div>
+  <h3>Reamp: testar timbres sem a guitarra</h3>
+  <p>No bloco <b>INPUT</b>, <b>Reamp...</b> toca em loop uma gravação de guitarra limpa (um “DI”, <code>.wav</code>) <i>no lugar</i> da entrada da interface. Assim dá para trocar presets, mexer em knobs, testar capturas e mover microfones ouvindo na hora, mesmo sem guitarra ou pedaleira ligada. Guarde seus DIs em <code>Documentos\BundFx\DI</code> — o <b>Record DI</b> do próprio BundFx grava exatamente esse tipo de arquivo. Para voltar à guitarra: <b>Reamp → Stop reamp</b>. Enquanto o reamp está ligado, o botão fica laranja e a barra de baixo mostra <b>REAMP</b>.</p>
+
+  <h2 id="palco">7. Modo palco e setlists</h2>
+  <ul>
+    <li><b>Stage</b> abre uma tela para ler de longe: nome do preset enorme, anterior e próximo, as 4 <b>cenas</b> do preset (clique ou <kbd>F1</kbd>–<kbd>F4</kbd>) e 8 “pedais” grandes (Pitch, Comp, Wah, Overdrive, Distortion, Mod, Delay, Reverb) que ligam com um clique ou pelas teclas <kbd>1</kbd>–<kbd>8</kbd>.</li>
+    <li><b>Edit setlists</b>: crie a lista do show, adicione os presets na ordem das músicas e escreva uma anotação para cada uma (ex.: “Capo 2”). Ela aparece em laranja no palco.</li>
+    <li>Escolha a setlist no alto. As setas (ou um pedal) andam pelas músicas.</li>
+    <li><b>Full screen</b> (<kbd>F11</kbd>) e <b>Exit stage</b> (<kbd>Esc</kbd>).</li>
+  </ul>
+
+  <h2 id="midi">8. Pedais e controladores MIDI</h2>
+  <p>Qualquer pedal ou controlador MIDI USB funciona; o BundFx liga as entradas MIDI sozinho.</p>
+  <ul>
+    <li><b>Um knob ou bloco:</b> clique com o <b>botão direito</b> nele → <b>MIDI learn</b> → mexa no pedal/knob do controlador. Pronto.</li>
+    <li><b>Ações de pedal</b> (próximo/anterior preset, <b>cenas 1–4 e próxima cena</b>, looper, afinador, palco, metrônomo, tocar junto): botão <b>MIDI</b> (canto inferior direito) → <b>Learn</b> ao lado da ação → pise no pedal.</li>
+    <li>Funciona com pedais momentâneos e com trava.</li>
+    <li><b>Program Change</b> (opcional, na mesma janela): o PC 1 escolhe o primeiro preset, o PC 2 o segundo... No palco com setlist, segue a ordem do show.</li>
+  </ul>
+
+  <h2 id="vst3">9. Usar como plugin (VST3) <span class="tag">opcional</span></h2>
+  <ol>
+    <li>Copie a pasta <code>BundFx.vst3</code> inteira para <code>C:\Program Files\Common Files\VST3</code> (o Windows pede permissão de administrador).</li>
+    <li>No seu programa de gravação, peça para procurar plugins novos (no Reaper: <i>Options → Preferences → Plug-ins → VST → Re-scan</i>).</li>
+    <li>Coloque <b>BundFx</b> como efeito na faixa da guitarra e ligue o monitoramento da faixa.</li>
+  </ol>
+  <p>No plugin, o áudio, a gravação e o andamento ficam com o programa de gravação; por isso não aparecem Record, Play along, Drums e Stage. Os presets são os mesmos do app. Todos os knobs podem ser automatizados (os nomes aparecem como “Amp Gain”, “Delay Mix”...). Para MIDI, mande o controlador para a faixa do BundFx.</p>
+
+  <h2 id="arquivos">10. Onde ficam seus arquivos</h2>
+  <p>Tudo em <code>Documentos\BundFx</code>:</p>
+  <table>
+    <tr><td><code>Presets</code></td><td>seus timbres (arquivos <code>.bundfx</code>). Para mandar a um amigo, use <b>Share → Export</b> (leva os IRs e capturas junto).</td></tr>
+    <tr><td><code>Recordings</code></td><td>as gravações em WAV.</td></tr>
+    <tr><td><code>Setlists</code></td><td>as listas do modo palco.</td></tr>
+    <tr><td><code>midi-map.xml</code></td><td>os pedais/controles MIDI que você configurou.</td></tr>
+    <tr><td><code>Captures</code></td><td>capturas de amp <code>.nam</code> (aparecem em Amp → Load capture).</td></tr>
+    <tr><td><code>IRs</code></td><td>IRs de gabinete <code>.wav</code> (aparecem em Cab → Load IR).</td></tr>
+    <tr><td><code>DI</code></td><td>gravações de guitarra limpa para o Reamp.</td></tr>
+  </table>
+  <p>Para desinstalar: pelo instalador, em <b>Configurações → Aplicativos instalados → BundFx</b>; na versão .zip, apague a pasta do app. Nos dois casos, <code>Documentos\BundFx</code> fica — apague à mão se quiser.</p>
+  <h3>Atualizações</h3>
+  <p>O botão com a versão (<b>v0.8.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
+
+  <h2 id="atalhos">11. Atalhos de teclado</h2>
+  <table>
+    <tr><th>Tecla</th><th>O que faz</th></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd> ou <kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>Preset anterior / próximo (no palco com setlist: música anterior / próxima)</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Desfazer / refazer</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Salvar o preset</td></tr>
+    <tr><td><kbd>R</kbd> / <kbd>P</kbd></td><td>Looper: gravar-sobrepor / tocar-parar</td></tr>
+    <tr><td><kbd>T</kbd></td><td>Afinador</td></tr>
+    <tr><td><kbd>Espaço</kbd></td><td>Tocar / pausar a música (Play along)</td></tr>
+    <tr><td><kbd>F1</kbd>–<kbd>F4</kbd></td><td>Cenas 1 a 4 (no editor e no palco)</td></tr>
+    <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>No palco: liga/desliga os pedais</td></tr>
+    <tr><td><kbd>F11</kbd> / <kbd>Esc</kbd></td><td>No palco: tela cheia / sair</td></tr>
+  </table>
+
+  <h2 id="problemas">12. Se algo der errado</h2>
+  <table>
+    <tr><td><b>Sem som</b></td><td>Confira em Audio settings se a entrada está marcada e se a saída é a da interface. Veja se o medidor INPUT se mexe quando você toca. Confira o volume do bloco OUTPUT.</td></tr>
+    <tr><td><b>Estalos / chiado picotado</b></td><td>Aumente o buffer (256). Feche programas pesados. Use o driver ASIO, não o áudio do Windows.</td></tr>
+    <tr><td><b>Atraso ao tocar</b></td><td>Use ASIO e buffer 128 ou menos. Ouça pela saída da interface. O Pitch no modo “Quality” acrescenta ~46 ms; para tocar ao vivo use “Low latency”.</td></tr>
+    <tr><td><b>Microfonia</b></td><td>A entrada está pegando o microfone do PC: em Audio settings, escolha a entrada da interface.</td></tr>
+    <tr><td><b>Som baixo ou alto demais</b></td><td>Ajuste o <b>Input gain</b> (bloco INPUT): o medidor deve ficar no verde/amarelo nas palhetadas fortes. O volume final fica no bloco OUTPUT; há um limitador de proteção na saída.</td></tr>
+    <tr><td><b>Pedal MIDI não responde</b></td><td>Abra a janela MIDI: a linha “Last received” mostra se o sinal está chegando. Confira se a entrada MIDI está marcada.</td></tr>
+  </table>
+  <p style="color:var(--faint); margin-top:40px">BundFx 0.7 · feito para tocar.</p>
+</main>
+</body>
+</html>

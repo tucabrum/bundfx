@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>BundFx: prévias do logo com gato persa</title>
+<style>
+  :root { --bg:#121418; --panel:#1a1d23; --raised:#23272f; --text:#e9ebf0; --dim:#8d94a3; --line:#2c313b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:"Segoe UI",system-ui,sans-serif; }
+  header { padding:28px 40px 8px; }
+  h1 { font-family:Bahnschrift,"Segoe UI",sans-serif; font-weight:700; font-size:26px; margin:0 0 6px; }
+  header p { color:var(--dim); margin:0; max-width:820px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(420px,1fr)); gap:20px; padding:24px 40px 40px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 22px; }
+  .card h2 { font-family:Bahnschrift,"Segoe UI",sans-serif; font-size:19px; margin:0 0 4px; }
+  .card h2 .tag { font-size:13px; color:var(--dim); font-weight:400; margin-left:8px; }
+  .card p { color:var(--dim); font-size:13.5px; margin:0 0 14px; line-height:1.45; }
+  .big { height:190px; display:flex; align-items:center; justify-content:center; background:#0e1013; border-radius:10px; }
+  .big svg { height:170px; width:auto; }
+  .label { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:14px 0 6px; font-weight:700; }
+  .bar { display:flex; align-items:center; gap:8px; height:56px; padding:0 14px; background:linear-gradient(#1c1f25,#16181d); border-radius:10px; border:1px solid var(--line); }
+  .bar svg { height:34px; width:auto; }
+  .word { font-family:Bahnschrift,"Segoe UI",sans-serif; font-weight:700; font-size:25px; letter-spacing:.2px; }
+  .fx { background:linear-gradient(90deg,#9b87f5,#4cc38a); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .row { display:flex; gap:18px; align-items:flex-end; }
+  .icon { width:64px; height:64px; border-radius:14px; background:#16181d; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; }
+  .icon svg { width:52px; height:auto; }
+  .tiny { width:20px; height:20px; display:flex; align-items:center; justify-content:center; }
+  .tiny svg { width:20px; height:auto; }
+  .muted { opacity:.55; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Logo com cabeça de gato persa: prévias</h1>
+  <p>O traço atual (o “U” com a onda) já parece o corpo do gato do seu desenho, então as versões põem uma cabeça pequena em cima do lado esquerdo, com o gradiente e o brilho de hoje. Cada cartão mostra a marca grande, a barra do app no tamanho real e o ícone (64 px e 20 px).</p>
+</header>
+<div class="grid" id="grid"></div>
+<script>
+const BODY = "M6,8 C5,40 11,80 44,82 C70,84 86,80 98,72 C106,66 110,46 118,46 C126,46 128,70 136,70 C144,70 146,50 154,52 C162,54 160,68 172,69 C186,71 205,71 223,69 C251,65 268,50 273,12";
+const STOPS = ["#f2a33a","#e8604c","#9b87f5","#e36fb4","#3db7dc","#4cc38a"];
+
+// Rostinho com olhos fechados (como no desenho): olhos, nariz e boca
+const face = (cx, cy, s, spread) => [
+  `M${cx-spread-8*s},${cy} Q${cx-spread},${cy+7*s} ${cx-spread+8*s},${cy}`,
+  `M${cx+spread-8*s},${cy} Q${cx+spread},${cy+7*s} ${cx+spread+8*s},${cy}`,
+  `M${cx-3*s},${cy+9*s} L${cx},${cy+12*s} L${cx+3*s},${cy+9*s}`,
+  `M${cx-8*s},${cy+17*s} Q${cx-4*s},${cy+21*s} ${cx},${cy+15*s} Q${cx+4*s},${cy+21*s} ${cx+8*s},${cy+17*s}`
+];
+
+const variants = [
+  { id:"atual", name:"Atual", tag:"sem gato, para comparar", desc:"O logo de hoje.",
+    outline:[BODY], features:[] },
+  { id:"A", name:"A · Esboço", tag:"fiel ao desenho",
+    desc:"Cabeça em contorno aberto embaixo, orelhas pontudas e olhos fechados. É o mais parecido com o seu desenho.",
+    outline:[BODY, "M24,4 C10,-12 12,-30 22,-40 L20,-64 L44,-50 C56,-55 70,-55 82,-50 L104,-64 L102,-40 C112,-30 112,-12 98,4"],
+    features: face(62,-24,1,15) },
+  { id:"B", name:"B · Persa fofo", tag:"bochechas peludas",
+    desc:"Cabeça larga e redonda, orelhas pequenas e baixas, bochechas com tufos e rosto achatado, os traços de um persa.",
+    outline:[BODY, "M16,6 C4,-2 2,-14 10,-20 C2,-28 6,-40 16,-42 L18,-58 Q26,-56 34,-50 C48,-57 76,-57 90,-50 Q98,-56 106,-58 L108,-42 C118,-40 122,-28 114,-20 C122,-14 120,-2 108,6"],
+    features: face(62,-20,1,18) },
+  { id:"C", name:"C · Linha única", tag:"um traço só",
+    desc:"A cabeça e o corpo são um gesto contínuo: o lado esquerdo do “U” sobe e vira o contorno da cabeça. Fica mais elegante e “marca”.",
+    outline:["M100,6 C112,-12 112,-30 102,-40 L104,-64 L82,-50 C70,-55 56,-55 44,-50 L20,-64 L22,-40 C12,-30 6,-12 6,8 C5,40 11,80 44,82 C70,84 86,80 98,72 C106,66 110,46 118,46 C126,46 128,70 136,70 C144,70 146,50 154,52 C162,54 160,68 172,69 C186,71 205,71 223,69 C251,65 268,50 273,12"],
+    features: face(62,-24,1,15) },
+  { id:"D", name:"D · Mínimo", tag:"só orelhas e olhos",
+    desc:"Só o topo da cabeça (orelhas) e os olhos fechados flutuando sobre o corpo. É o mais limpo e lê melhor em tamanho pequeno.",
+    outline:[BODY, "M16,-24 L22,-58 L44,-44 Q62,-50 80,-44 L102,-58 L108,-24"],
+    features: face(62,-24,1,15).slice(0,2) },
+];
+
+function svgFor(v, outlineW, featureW, glow) {
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg");
+  const tmp = document.createElementNS(ns, "svg"); tmp.style.position="absolute"; tmp.style.visibility="hidden";
+  document.body.appendChild(tmp);
+  const g0 = document.createElementNS(ns,"g"); tmp.appendChild(g0);
+  [...v.outline, ...v.features].forEach(d => { const p = document.createElementNS(ns,"path"); p.setAttribute("d", d); g0.appendChild(p); });
+  const bb = g0.getBBox(); tmp.remove();
+  const pad = outlineW * (glow ? 2.4 : 0.8);
+  const x = bb.x - pad, y = bb.y - pad, w = bb.width + 2*pad, h = bb.height + 2*pad;
+  s.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+  const uid = v.id + Math.random().toString(36).slice(2,7);
+  const stops = STOPS.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/>`).join("");
+  let html = `<defs><linearGradient id="g${uid}" gradientUnits="userSpaceOnUse" x1="${bb.x}" y1="0" x2="${bb.x+bb.width}" y2="0">${stops}</linearGradient>
+    <filter id="f${uid}" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="${outlineW*0.9}"/></filter></defs>`;
+  const strokes = (sw, fw, extra) =>
+    v.outline.map(d=>`<path d="${d}" fill="none" stroke="url(#g${uid})" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`).join("") +
+    v.features.map(d=>`<path d="${d}" fill="none" stroke="url(#g${uid})" stroke-width="${fw}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`).join("");
+  if (glow) html += `<g filter="url(#f${uid})" opacity="0.55">${strokes(outlineW*1.6, featureW*1.6, "")}</g>`;
+  html += strokes(outlineW, featureW, "");
+  s.innerHTML = html;
+  return s;
+}
+
+const grid = document.getElementById("grid");
+for (const v of variants) {
+  const card = document.createElement("div"); card.className = "card";
+  card.innerHTML = `<h2>${v.name}<span class="tag">${v.tag}</span></h2><p>${v.desc}</p>`;
+  const big = document.createElement("div"); big.className = "big"; big.appendChild(svgFor(v, 9, 6, true)); card.appendChild(big);
+  const l1 = document.createElement("div"); l1.className="label"; l1.textContent="Barra do app (tamanho real)"; card.appendChild(l1);
+  const bar = document.createElement("div"); bar.className = "bar";
+  bar.appendChild(svgFor(v, 16, 11, true));
+  const word = document.createElement("span"); word.className="word"; word.innerHTML = 'Bund<span class="fx">Fx</span>'; bar.appendChild(word);
+  card.appendChild(bar);
+  const l2 = document.createElement("div"); l2.className="label"; l2.textContent="Ícone: 64 px e 20 px"; card.appendChild(l2);
+  const row = document.createElement("div"); row.className="row";
+  const icon = document.createElement("div"); icon.className="icon"; icon.appendChild(svgFor(v, 18, 13, false)); row.appendChild(icon);
+  const tiny = document.createElement("div"); tiny.className="tiny"; tiny.appendChild(svgFor(v, 26, 20, false)); row.appendChild(tiny);
+  card.appendChild(row);
+  grid.appendChild(card);
+}
+</script>
+</body>
+</html>

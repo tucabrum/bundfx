@@ -1,0 +1,20 @@
+BundFx 0.7 - pedaleira de guitarra para Windows
+================================================
+
+Jeito mais facil: rode BundFx-0.8.0-Setup.exe (instala o app, atalhos e, se quiser, o plugin VST3).
+
+Versao portatil (este .zip):
+1. Descompacte esta pasta em algum lugar seu (nao rode de dentro do .zip).
+2. Abra BundFx.exe.
+   Se aparecer "O Windows protegeu o computador": Mais informacoes > Executar assim mesmo.
+3. Em "Audio settings" escolha ASIO e a sua interface de audio. Comece com o volume baixo.
+
+O guia completo (configuracao, capturas NAM, sala do gabinete, reamp, MIDI, modo palco,
+plugin VST3, atalhos) esta em:
+    Guia BundFx.html   (abre no navegador)
+
+Plugin VST3 (opcional, na versao .zip): copie a pasta BundFx.vst3 para
+    C:\Program Files\Common Files\VST3
+e peca para o seu programa de gravacao procurar plugins novos.
+
+Seus presets, gravacoes, setlists, capturas (Captures), IRs e DIs ficam em Documentos\BundFx.
