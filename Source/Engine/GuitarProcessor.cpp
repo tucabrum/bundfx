@@ -1843,7 +1843,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 30;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special
+    constexpr int kFactoryVersion = 31;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -2556,8 +2556,8 @@ namespace
                 { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 450 }, { "dly_feedback", 25 }, { "dly_mix", 12 },
                 { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.5f }, { "rev_mix", 22 } }, std, 29,
               { { "Verse", {} },
-                { "Solo", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 6.0f }, { "mod_on", 0 }, { "dly_feedback", 35 },
-                            { "dly_mix", 22 }, { "out_level", -8.5f } } } } },
+                { "Solo", { { "drv_on", 1 }, { "amp_channel", 12 }, { "amp_gain", 5.5f }, { "amp_bass", 3.0f }, { "cab_lowcut", 150.0f }, { "mod_on", 0 },
+                            { "dly_feedback", 35 }, { "dly_mix", 22 }, { "out_level", -5.0f } } } } },
             // Men I Trust: limpo quente e redondo, agudo fechado, compressor e chorus leve; no solo, um drive suave.
             { "67 Billie Choppy", {
                 { "out_level", -4.4f },
