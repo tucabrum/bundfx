@@ -346,10 +346,19 @@ public:
     }
 
     /** Captador recomendado: icone maior e o nome embaixo do preset (nada quando nao ha). */
-    void setPickup (const Pickup& p)
+    void setPickup (const Pickup& p, const GuitarLayout* guitar)
     {
-        if (p.toString() == pickup.toString()) return;
-        pickup = p;
+        Pickup shown = p;
+        juce::String label = p.describe();
+        if (guitar != nullptr && p.isSet())
+        {
+            const auto s = guitar->suggest (p);
+            shown = s.sounds;
+            label = s.text;
+        }
+        if (shown.toString() == pickup.toString() && label == pickupLabel) return;
+        pickup = shown;
+        pickupLabel = label;
         repaint();
     }
 
@@ -422,7 +431,7 @@ public:
         if (pickup.isSet())
         {
             // icone de 26 px + "BRIDGE HUMBUCKER", centrados
-            const auto label = pickup.describe().toUpperCase();
+            const auto label = pickupLabel.toUpperCase();
             const juce::Font font (fonts::caps (14.0f));
             const float textW = juce::GlyphArrangement::getStringWidth (font, label);
             auto row = pickupArea.withSizeKeepingCentre (juce::jmin (pickupArea.getWidth(), 26.0f + 12.0f + textW), 26.0f);
@@ -612,6 +621,7 @@ private:
     juce::ComboBox setlistBox;
     juce::String currentName, prevName, nextName, positionText, note;
     Pickup pickup;
+    juce::String pickupLabel;
     juce::Rectangle<float> pickupArea;
     juce::Rectangle<float> nameArea, noteArea, prevArea, nextArea, pedalArea, looperTitle, looperBar;
     int hover = -1;

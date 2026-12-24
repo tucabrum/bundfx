@@ -55,12 +55,25 @@ class PickupBadge : public juce::Component, public juce::SettableTooltipClient
 public:
     std::function<void()> onMenu;
 
-    void setPickup (const Pickup& p, const juce::String& sceneName)
+    /** guitar: a guitarra de quem toca (ou nullptr): o icone mostra a posicao equivalente dela. */
+    void setPickup (const Pickup& p, const juce::String& sceneName, const GuitarLayout* guitar)
     {
         pickup = p;
-        setTooltip (p.isSet() ? "Best with: " + p.describe() + (sceneName.isNotEmpty() ? " (scene \"" + sceneName + "\")" : juce::String())
-                                    + "\nClick to change the recommended pickup."
-                              : juce::String ("No recommended pickup. Click to set one for this preset."));
+        juce::String tip;
+        if (p.isSet())
+        {
+            tip = "Best with: " + p.describe() + (sceneName.isNotEmpty() ? " (scene \"" + sceneName + "\")" : juce::String());
+            if (guitar != nullptr)
+            {
+                const auto s = guitar->suggest (p);
+                pickup = s.sounds;
+                tip << "\nOn your guitar (" << guitar->name << "): " << s.text << ".";
+                if (s.hint.isNotEmpty()) tip << "\n" << s.hint;
+            }
+            tip << "\nClick to change the recommended pickup or set your guitar.";
+        }
+        else tip = "No recommended pickup. Click to set one for this preset, or to set your guitar.";
+        setTooltip (tip);
         repaint();
     }
 

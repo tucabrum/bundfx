@@ -1155,7 +1155,7 @@ void MainComponent::setStageVisible (bool shouldShow)
 void MainComponent::updateStage()
 {
     if (stage == nullptr) return;
-    stage->setPickup (Pickup::parse (processor.getPickup()));
+    stage->setPickup (Pickup::parse (processor.getPickup()), GuitarLayout::find (appProperties.getUserSettings()->getValue ("myGuitar")));
     const auto current = presets.currentName.isNotEmpty() ? presets.currentName : presetBox.getText();
     if (! activeSetlist.songs.empty())
     {
@@ -1181,12 +1181,14 @@ void MainComponent::refreshPickup (bool force)
 {
     const int scene = processor.getCurrentScene();
     const bool fromScene = processor.getScenePickup (scene).isNotEmpty();
-    const auto now = processor.getPickup() + (fromScene ? "|" + processor.getSceneName (scene) : juce::String());
+    const auto guitarId = appProperties.getUserSettings()->getValue ("myGuitar");
+    const auto now = processor.getPickup() + (fromScene ? "|" + processor.getSceneName (scene) : juce::String()) + "|" + guitarId;
     if (now == shownPickup && ! force) return;
     shownPickup = now;
     const auto pickup = Pickup::parse (processor.getPickup());
-    pickupBadge.setPickup (pickup, fromScene ? processor.getSceneName (scene) : juce::String());
-    if (stage != nullptr) stage->setPickup (pickup);
+    const auto* guitar = GuitarLayout::find (guitarId);
+    pickupBadge.setPickup (pickup, fromScene ? processor.getSceneName (scene) : juce::String(), guitar);
+    if (stage != nullptr) stage->setPickup (pickup, guitar);
 }
 
 void MainComponent::showPickupMenu()
@@ -1197,7 +1199,7 @@ void MainComponent::showPickupMenu()
     static const char* kPositionNames[] = { "Neck", "Middle", "Bridge", "Neck + middle", "Middle + bridge", "Neck + bridge" };
     static const Pickup::Type kTypes[] = { Pickup::single, Pickup::humbucker, Pickup::p90, Pickup::either };
     static const char* kTypeNames[] = { "Single coil", "Humbucker", "P90", "Single coil or humbucker" };
-    enum { presetBase = 1000, sceneBase = 2000, noneId = 900, sameAsPresetId = 2900 };
+    enum { presetBase = 1000, sceneBase = 2000, noneId = 900, sameAsPresetId = 2900, guitarBase = 3000, noGuitarId = 3900 };
 
     auto build = [] (juce::PopupMenu& menu, const Pickup& current, int base)
     {
@@ -1228,11 +1230,34 @@ void MainComponent::showPickupMenu()
     }
     m.addSeparator();
     m.addItem (-1, "Save the preset to keep it. It goes along in Share > Export.", false, false);
+    {
+        // a guitarra de quem toca: o icone passa a mostrar a posicao equivalente dela (vale para todos os presets)
+        juce::PopupMenu gm;
+        const auto current = appProperties.getUserSettings()->getValue ("myGuitar");
+        const auto& layouts = GuitarLayout::all();
+        for (int i = 0; i < (int) layouts.size(); ++i)
+            gm.addItem (guitarBase + i, layouts[(size_t) i].name, true, current == layouts[(size_t) i].id);
+        gm.addSeparator();
+        gm.addItem (noGuitarId, "Not set (show the preset's pickup)", true, GuitarLayout::find (current) == nullptr);
+        m.addSeparator();
+        m.addSubMenu ("My guitar", gm, true, nullptr, GuitarLayout::find (current) != nullptr);
+    }
 
     juce::Component::SafePointer<MainComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pickupBadge), [safe, scene] (int id)
     {
         if (safe == nullptr || id <= 0) return;
+        if (id >= guitarBase)
+        {
+            const auto& layouts = GuitarLayout::all();
+            auto* props = safe->appProperties.getUserSettings();
+            if (id == noGuitarId) props->removeValue ("myGuitar");
+            else if (juce::isPositiveAndBelow (id - guitarBase, (int) layouts.size())) props->setValue ("myGuitar", layouts[(size_t) (id - guitarBase)].id);
+            props->saveIfNeeded();
+            safe->refreshPickup (true);
+            safe->updateStage();
+            return;
+        }
         auto& proc = safe->processor;
         auto choice = [] (int rel)
         {

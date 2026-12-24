@@ -2047,6 +2047,26 @@ static int runPracticeTests (const juce::StringArray& args)
             const bool removed = b.getPresetPickup().isEmpty() && b.getPickup().isEmpty();
             check (texts && scenes && inSolo && kept && cleared && removed,
                    "Captador recomendado: texto e descricao; um por cena (solo no braco); vai no arquivo do preset; limpar volta ao do preset");
+
+            // minha guitarra: a posicao equivalente na chave
+            struct G { const char* guitar; const char* want; const char* slot; bool same; };
+            bool all = true;
+            juce::String detail;
+            for (const auto g : { G { "sss", "hb:bridge", "position 1", false }, G { "hss", "hb:bridge", "position 1", true },
+                                  G { "sss", "sc:middle+bridge", "position 2", true }, G { "hh", "hb:neck", "neck", true },
+                                  G { "ss", "sc:neck+middle", "middle (both)", true }, G { "p90", "hb:bridge", "bridge", false },
+                                  G { "sss", "any:bridge", "position 1", true }, G { "hh", "sc:neck", "neck", false },
+                                  G { "hsh", "hb:neck+bridge", "position 2", true } })
+            {
+                const auto* layout = GuitarLayout::find (g.guitar);
+                const auto sug = layout != nullptr ? layout->suggest (Pickup::parse (g.want)) : GuitarLayout::Suggestion {};
+                const bool ok = sug.slot != nullptr && juce::String (sug.slot->label) == g.slot && sug.sameType == g.same
+                             && (sug.sameType == sug.hint.isEmpty());
+                all = all && ok;
+                if (! ok) detail << g.guitar << " " << g.want << " -> " << (sug.slot != nullptr ? sug.slot->label : "?") << "; ";
+            }
+            const auto strat = GuitarLayout::find ("sss")->suggest (Pickup::parse ("hb:bridge"));
+            check (all, "Minha guitarra: posicao equivalente (Strat + preset de humbucker na ponte -> \"" + strat.text + "\", " + strat.hint + ") " + detail);
         }
         {
             // ordem escrita com blocos de menos (como um preset de fabrica antigo): vira uma ordem completa
