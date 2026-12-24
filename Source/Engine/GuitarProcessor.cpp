@@ -8,9 +8,10 @@ namespace timbre
 // Pitch primeiro (rastreia melhor o sinal limpo), Comp e Wah como pedais antes do drive,
 // EQ depois do gabinete (molda o timbre final), Mod/Delay/Reverb como no loop de efeitos de um amp.
 // EQ 2 fica antes do Amp (molda como ele distorce), Mod 2 e Delay 2 logo depois dos originais.
+// Match logo depois do gabinete: corrige o timbre do amp+gabinete, antes do EQ final e dos efeitos.
 static const ChainOrder kDefaultOrder { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::od, ModuleId::drive, ModuleId::eq2,
-                                        ModuleId::amp, ModuleId::cab, ModuleId::eq, ModuleId::mod, ModuleId::mod2, ModuleId::delay,
-                                        ModuleId::delay2, ModuleId::reverb };
+                                        ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
+                                        ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
 
 const ChainOrder& GuitarProcessor::defaultOrder() { return kDefaultOrder; }
 
@@ -57,6 +58,7 @@ GuitarProcessor::GuitarProcessor()
     pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
     wahMode = p (ids::wahMode); wahPos = p (ids::wahPos); wahSens = p (ids::wahSens); wahRate = p (ids::wahRate);
     wahQ = p (ids::wahQ); wahMix = p (ids::wahMix);
+    matchAmount = p (ids::matchAmount); matchLevel = p (ids::matchLevel);
 
     for (int m = 0; m < kNumModules; ++m)
         bypass[(size_t) m] = p (bypassParamId ((ModuleId) m));
@@ -65,6 +67,7 @@ GuitarProcessor::GuitarProcessor()
     apvts.state.setProperty (ids::cabIrPath, juce::String(), nullptr);
     apvts.state.setProperty (ids::ampCapturePath, juce::String(), nullptr);
     for (const auto& id : cabImpulseParams()) apvts.addParameterListener (id, this);
+    apvts.addParameterListener (ids::matchAmount, this);   // o filtro do Match e refeito fora da thread de audio
 
     recThread.startThread();
 }
@@ -107,6 +110,10 @@ void GuitarProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     eq2.prepare (sampleRate, maxBlock);
     pitch.prepare (sampleRate, maxBlock);
     wah.prepare (sampleRate, maxBlock);
+    match.prepare (sampleRate, maxBlock);
+    reference.prepare (sampleRate);
+    if (auto ref = reference.getSource(); ref != nullptr && std::abs (ref->rate - sampleRate) > 1.0)
+        loadReference (ref->file);   // a referencia fica na taxa do app: refaz se ela mudou
     looper.prepare (sampleRate);
     playAlong.prepare (sampleRate);
     drums.prepare (sampleRate);
@@ -175,6 +182,7 @@ void GuitarProcessor::pushParametersToModules()
     pitch.setParameters ((int) pitMode->load(), (int) pitEngine->load(), pitSemis->load(), pitCents->load(),
                          pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
     wah.setParameters ((int) wahMode->load(), wahPos->load(), wahSens->load(), wahRate->load(), wahQ->load(), wahMix->load());
+    match.setLevel (matchLevel->load());
     inGainSm.setTargetValue (dbToGain (inGain->load()));
     outGainSm.setTargetValue (dbToGain (outLevel->load()));
 }
@@ -197,6 +205,7 @@ void GuitarProcessor::processModule (ModuleId m, juce::AudioBuffer<float>& b)
         case ModuleId::delay2: delay2.process (b); break;
         case ModuleId::mod2:   mod2.process (b); break;
         case ModuleId::eq2:    eq2.process (b); break;
+        case ModuleId::match:  match.process (b); break;
         default: break;
     }
 }
@@ -219,6 +228,7 @@ void GuitarProcessor::resetModule (ModuleId m)
         case ModuleId::delay2: delay2.reset(); break;
         case ModuleId::mod2:   mod2.reset(); break;
         case ModuleId::eq2:    eq2.reset(); break;
+        case ModuleId::match:  match.reset(); break;
         default: break;
     }
 }
@@ -250,6 +260,7 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         peakIn = std::max (peakIn, std::abs (s));
     }
     // Reamp: o DI em loop entra no lugar da guitarra da interface
+    double reampFraction = -1.0, reampSeconds = 0.0;   // para o Comparar seguir a mesma gravacao
     if (reampOn.load())
     {
         const juce::SpinLock::ScopedTryLockType sl (reampLock);
@@ -258,6 +269,8 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             const float* d = reampSource->audio.getReadPointer (0);
             const juce::int64 len = reampSource->audio.getNumSamples();
             juce::int64 pos = reampPos.load() % len;
+            reampFraction = (double) pos / (double) len;
+            reampSeconds = (double) len / reampSource->rate;
             peakIn = 0.0f;
             for (int i = 0; i < n; ++i)
             {
@@ -416,6 +429,9 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     limiterReductionDb = std::max (limiterReductionDb.load(), -gainToDb (maxReduction));
     outputPeak = std::max (outputPeak.load(), peakOut);
 
+    // Comparar (bloco Match): a referencia no lugar da guitarra, com o volume dela
+    reference.process (outL, outR, n, reampFraction, reampSeconds);
+
     if (numCh == 1 && buffer.getNumChannels() > 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, n);
 
@@ -433,7 +449,7 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (drumSync.load())
         {
             const float songBpm = playAlong.getTrackBpm();
-            if (playAlong.isPlaying() && songBpm > 0.0f)
+            if (playAlong.isPlaying() && songBpm > 0.0f && playAlong.getCountInBeat() == 0)   // na contagem, so o clique
             {
                 drums.setBpm (songBpm * playAlong.getSpeed());
                 if (! drums.isRunning()) { drums.setRunning (true); drumsStartedBySync = true; }
@@ -563,8 +579,15 @@ ChainOrder GuitarProcessor::orderFromString (const juce::String& s)
 
 ChainOrder GuitarProcessor::getOrder() const { return unpackOrder (packedOrder.load()); }
 
-void GuitarProcessor::setOrder (const ChainOrder& o)
+void GuitarProcessor::setOrder (const ChainOrder& requested)
 {
+    // uma lista escrita a mao com blocos de menos (ou repetidos) vira uma ordem valida:
+    // tira os repetidos e poe os que faltam nos lugares padrao
+    std::vector<ModuleId> unique;
+    for (const auto m : requested)
+        if ((int) m >= 0 && (int) m < kNumModules && std::find (unique.begin(), unique.end(), m) == unique.end())
+            unique.push_back (m);
+    const auto o = completeOrder (unique);
     packedOrder = packOrder (o);
     apvts.state.setProperty (ids::chainOrderList, orderToString (o), nullptr);
 }
@@ -599,7 +622,91 @@ void GuitarProcessor::parameterChanged (const juce::String&, float) { triggerAsy
 void GuitarProcessor::refreshResources (bool synchronous)
 {
     cab.updateImpulse ((int) p (ids::cabModel)->load(), getCabUserIrPath(), getMicSetup());
+    tonematch::Curve curve {};
+    const bool hasCurve = getMatchCurve (curve);
+    match.update (curve, hasCurve, matchAmount->load());
     syncCapture (synchronous);
+}
+
+void GuitarProcessor::setMatchCurve (const tonematch::Curve& c, const juce::String& info)
+{
+    apvts.state.setProperty (ids::matchCurve, tonematch::toString (c), nullptr);
+    apvts.state.setProperty (ids::matchInfo, info, nullptr);
+    triggerAsyncUpdate();
+}
+
+void GuitarProcessor::clearMatchCurve()
+{
+    apvts.state.removeProperty (ids::matchCurve, nullptr);
+    apvts.state.removeProperty (ids::matchInfo, nullptr);
+    triggerAsyncUpdate();
+}
+
+bool GuitarProcessor::getMatchCurve (tonematch::Curve& c) const
+{
+    return tonematch::fromString (apvts.state.getProperty (ids::matchCurve).toString(), c);
+}
+
+bool GuitarProcessor::readAudioFile (const juce::File& file, juce::AudioBuffer<float>& out, double& rate, juce::String& error, double maxSeconds)
+{
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (file));
+    if (reader == nullptr || reader->lengthInSamples <= 0) { error = "Could not read " + file.getFileName(); return false; }
+    const int len = (int) juce::jmin (reader->lengthInSamples, (juce::int64) (reader->sampleRate * maxSeconds));
+    out.setSize ((int) juce::jlimit (1u, 2u, reader->numChannels), len);
+    reader->read (&out, 0, len, 0, true, out.getNumChannels() > 1);
+    rate = reader->sampleRate;
+    return true;
+}
+
+GuitarProcessor::ToneMatchResult GuitarProcessor::computeToneMatch (const juce::XmlElement& presetState, const juce::AudioBuffer<float>& di, double diRate,
+                                                                    const juce::AudioBuffer<float>& reference, double referenceRate)
+{
+    ToneMatchResult res;
+    if (di.getNumSamples() < (int) (diRate * 3.0)) { res.error = "The DI is too short (use at least 10 seconds of playing)"; return res; }
+    const auto ref = tonematch::measure (reference, referenceRate);
+    if (ref.frames < 8) { res.error = "The reference is too short or silent"; return res; }
+
+    // toca o DI pelo preset num processador so para isso (o do app continua tocando)
+    auto render = [&] (const tonematch::Curve* curve)
+    {
+        GuitarProcessor proc;
+        proc.offline = true;
+        proc.restoreStateXml (presetState);
+        if (curve != nullptr) proc.setMatchCurve (*curve, {});
+        else proc.clearMatchCurve();
+        if (auto* on = proc.apvts.getParameter (ids::matchOn)) on->setValueNotifyingHost (curve != nullptr ? 1.0f : 0.0f);
+        if (auto* amt = proc.apvts.getParameter (ids::matchAmount)) amt->setValueNotifyingHost (amt->convertTo0to1 (100.0f));
+        constexpr int block = 512;
+        proc.setPlayConfigDetails (2, 2, diRate, block);
+        proc.prepareToPlay (diRate, block);
+        proc.updateCabImpulseNow();
+        juce::Thread::sleep (300);   // o convolver troca o IR numa thread propria
+        juce::AudioBuffer<float> io (2, block);
+        juce::MidiBuffer midi;
+        // e so troca durante o processamento: um segundo de silencio antes
+        for (int i = 0; i < (int) (diRate / block); ++i) { io.clear(); proc.processBlock (io, midi); }
+        juce::AudioBuffer<float> out (2, di.getNumSamples());
+        for (int pos = 0; pos < di.getNumSamples(); pos += block)
+        {
+            const int n = juce::jmin (block, di.getNumSamples() - pos);
+            juce::AudioBuffer<float> view (io.getArrayOfWritePointers(), 2, n);
+            for (int c = 0; c < 2; ++c) view.copyFrom (c, 0, di, juce::jmin (c, di.getNumChannels() - 1), pos, n);
+            proc.processBlock (view, midi);
+            for (int c = 0; c < 2; ++c) out.copyFrom (c, pos, view, c, 0, n);
+        }
+        proc.releaseResources();
+        return tonematch::measure (out, diRate);
+    };
+
+    const auto mine = render (nullptr);
+    if (mine.frames < 8) { res.error = "The preset is silent with this DI (check the DI file)"; return res; }
+    res.curve = tonematch::compute (ref, mine);
+    res.before = tonematch::distanceDb (ref, mine);
+    res.after = tonematch::distanceDb (ref, render (&res.curve));
+    res.ok = true;
+    return res;
 }
 
 const juce::StringArray& GuitarProcessor::cabImpulseParams()
@@ -701,6 +808,85 @@ void GuitarProcessor::stopReamp()
     std::shared_ptr<ReampSource> old;
     const juce::SpinLock::ScopedLockType sl (reampLock);
     old = std::move (reampSource);
+}
+
+void GuitarProcessor::loadReference (const juce::File& file)
+{
+    {
+        const juce::ScopedLock sl (referenceStatusLock);
+        referenceLoading = true;
+        referenceError.clear();
+    }
+    captureLoader.addJob ([this, file]
+    {
+        const double rate = currentSampleRate.load();
+        juce::AudioBuffer<float> raw;
+        double rawRate = 0;
+        juce::String error;
+        auto src = std::make_shared<ReferencePlayer::Source>();
+        if (readAudioFile (file, raw, rawRate, error))
+        {
+            const double ratio = rawRate / rate;
+            const bool same = std::abs (ratio - 1.0) < 1e-6;
+            const int outLen = same ? raw.getNumSamples() : (int) std::floor (raw.getNumSamples() / ratio);
+            src->audio.setSize (2, juce::jmax (1, outLen));
+            src->audio.clear();
+            for (int c = 0; c < 2; ++c)
+            {
+                const int from = juce::jmin (c, raw.getNumChannels() - 1);
+                if (same) src->audio.copyFrom (c, 0, raw, from, 0, outLen);
+                else if (outLen > 64)
+                {
+                    juce::WindowedSincInterpolator interp;
+                    interp.process (ratio, raw.getReadPointer (from), src->audio.getWritePointer (c), outLen - 64);
+                }
+            }
+            // emenda do loop sem estalo
+            const int fade = juce::jmin (src->audio.getNumSamples() / 4, (int) (0.005 * rate));
+            for (int c = 0; c < 2; ++c)
+            {
+                src->audio.applyGainRamp (c, 0, fade, 0.0f, 1.0f);
+                src->audio.applyGainRamp (c, src->audio.getNumSamples() - fade, fade, 1.0f, 0.0f);
+            }
+            src->rate = rate;
+            src->file = file;
+            src->rms = ReferencePlayer::playedRms (src->audio, rate);
+            src->peak = juce::jmax (src->audio.getMagnitude (0, 0, src->audio.getNumSamples()), src->audio.getMagnitude (1, 0, src->audio.getNumSamples()));
+            if (src->rms <= 1e-6) error = "The reference is silent";
+        }
+        if (error.isEmpty()) reference.setSource (src);
+        const juce::ScopedLock sl (referenceStatusLock);
+        referenceLoading = false;
+        referenceError = error;
+    });
+}
+
+GuitarProcessor::ReferenceStatus GuitarProcessor::getReferenceStatus() const
+{
+    ReferenceStatus st;
+    {
+        const juce::ScopedLock sl (referenceStatusLock);
+        st.loading = referenceLoading;
+        st.error = referenceError;
+    }
+    if (auto src = reference.getSource())
+    {
+        st.file = src->file;
+        st.ready = true;
+        double reampSeconds = 0;
+        {
+            const juce::SpinLock::ScopedLockType sl (reampLock);
+            if (reampSource != nullptr && reampOn.load()) reampSeconds = reampSource->audio.getNumSamples() / reampSource->rate;
+        }
+        st.synced = ReferencePlayer::sameTake (src->audio.getNumSamples() / src->rate, reampSeconds);
+    }
+    return st;
+}
+
+juce::File GuitarProcessor::getReampFile() const
+{
+    const juce::SpinLock::ScopedLockType sl (reampLock);
+    return reampSource != nullptr ? reampSource->file : juce::File();
 }
 
 GuitarProcessor::ReampStatus GuitarProcessor::getReampStatus() const
@@ -1016,6 +1202,49 @@ void GuitarProcessor::resetScenes()
 {
     if (auto scenes = apvts.state.getChildWithName (kScenes); scenes.isValid())
         apvts.state.removeChild (scenes, nullptr);
+}
+
+bool GuitarProcessor::isModuleUsed (ModuleId m) const
+{
+    const auto id = bypassParamId (m);
+    if (auto* v = apvts.getRawParameterValue (id); v != nullptr && v->load() > 0.5f) return true;
+    const auto scenes = apvts.state.getChildWithName (kScenes);
+    for (int i = 0; i < scenes.getNumChildren(); ++i)
+        if (const auto p = scenes.getChild (i).getChildWithProperty ("id", id); p.isValid() && (float) p.getProperty ("value") > 0.5f)
+            return true;
+    return false;
+}
+
+juce::String GuitarProcessor::getPresetPickup() const { return apvts.state.getProperty (ids::pickup).toString(); }
+
+juce::String GuitarProcessor::getScenePickup (int index) const { return sceneTree (index).getProperty (ids::pickup).toString(); }
+
+juce::String GuitarProcessor::getPickup() const
+{
+    const auto scene = getScenePickup (getCurrentScene());
+    return scene.isNotEmpty() ? scene : getPresetPickup();
+}
+
+void GuitarProcessor::setPresetPickup (const juce::String& pickup)
+{
+    const auto text = Pickup::parse (pickup).toString();
+    if (text.isEmpty()) apvts.state.removeProperty (ids::pickup, nullptr);
+    else apvts.state.setProperty (ids::pickup, text, nullptr);
+}
+
+void GuitarProcessor::setScenePickup (int index, const juce::String& pickup)
+{
+    if (! juce::isPositiveAndBelow (index, kNumScenes)) return;
+    const auto text = Pickup::parse (pickup).toString();
+    if (! isSceneUsed (index))
+    {
+        if (text.isEmpty()) return;
+        if (index == getCurrentScene()) storeCurrentScene();
+        else copyCurrentSceneTo (index);
+    }
+    auto scene = sceneTree (index);
+    if (text.isEmpty()) scene.removeProperty (ids::pickup, nullptr);
+    else scene.setProperty (ids::pickup, text, nullptr);
 }
 
 //==============================================================================
@@ -1594,14 +1823,65 @@ namespace
     // v9: volume do 10 (+1,5 dB).
     // v10: cadeia com 10 blocos (Pitch e Wah entram desligados nos presets antigos).
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
-    constexpr int kFactoryVersion = 23;
+    // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
+    // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
+    constexpr int kFactoryVersion = 27;
+
+    // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
+    // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
+    struct FactoryPickup
+    {
+        const char* preset;
+        const char* pickup;
+        std::vector<std::pair<const char*, const char*>> scenes {};   // nome da cena -> captador
+    };
+
+    const std::vector<FactoryPickup>& factoryPickups()
+    {
+        static const std::vector<FactoryPickup> list {
+            { "01 Crystal Clean", "sc:neck+middle" },    { "02 Classic Crunch", "hb:bridge" },
+            { "03 Lead Solo", "hb:neck" },               { "04 Hi-Gain Riff", "hb:bridge" },
+            { "05 Vintage Fuzz", "sc:neck" },            { "06 Ambient", "sc:neck" },
+            { "07 80s Chorus", "sc:neck+middle" },       { "08 Vintage Tremolo", "sc:neck" },
+            { "09 Funk Clean", "sc:middle+bridge" },     { "10 Jangle Clean", "sc:bridge" },
+            { "11 Octave Fuzz", "sc:neck" },             { "12 Funk Wah", "sc:neck+middle" },
+            { "13 Surf Spring", "sc:bridge" },           { "15 Blues Breaker", "hb:neck" },
+            { "16 Treble Boost Rock", "hb:bridge" },     { "17 Muff Sustain", "hb:neck" },
+            { "18 Swedish Death", "hb:bridge" },         { "19 Modern Metal", "hb:bridge" },
+            { "20 Live Scenes", "hb:bridge", { { "Solo", "hb:neck" }, { "Big lead", "hb:neck" } } },
+            { "21 Rotary Speaker", "sc:neck" },          { "22 Vibe Lead", "sc:neck" },
+            { "23 Violin Lead", "hb:neck;tone rolled back" },
+            { "24 Comfortably Dumb", "sc:bridge;Strat" },
+            { "25 EVH Brown", "hb:bridge" },             { "26 Texas Puddle", "sc:neck" },
+            { "27 Smells Like Teen Sprite", "hb:bridge" },
+            { "28 Enter Sandwich", "hb:bridge;active" },
+            { "29 Where the Streets Have No Shame", "any:bridge" },
+            { "30 Little Ping", "sc:neck" },             { "31 November Downpour", "hb:neck" },
+            { "32 Do I Wanna Snow", "hb:bridge" },       { "33 Biscuit Case", "hb:bridge" },
+            { "34 Don't Look Back in Hangar", "hb:bridge", { { "Solo", "hb:neck" } } },
+            { "35 Last Byte", "any:bridge" },
+            { "36 Crazy Drain", "hb:bridge", { { "Solo", "hb:neck" } } },
+            { "37 Folsom Prism Blues", "sc:bridge;Tele" },
+            { "38 Autumn Sleeves", "hb:neck;hollow body" },
+            { "39 Is This Glove", "sc:bridge" },         { "40 Only Swallow", "any:bridge" },
+            { "41 The Chill Is Gone", "hb:neck+bridge" },
+            { "42 Highway to Shell", "hb:bridge" },
+            { "43 Sweet Child O' Lime", "hb:neck", { { "Solo", "hb:bridge" } } },
+            { "44 Killer Quiche", "sc:middle+bridge" },  { "45 Under the Fridge", "sc:neck" },
+            { "46 Crepe", "any:neck", { { "Chorus", "any:bridge" } } },
+            { "47 Sultans of Swine", "sc:neck+middle;fingers, no pick" },
+            { "48 Iron Pan", "hb:bridge" },              { "49 Cowboys from Shell", "hb:bridge" },
+            { "50 Samba Pa Tea", "hb:neck" },            { "51 Plug In Gravy", "hb:bridge" },
+        };
+        return list;
+    }
 
     std::vector<FactoryPreset> factoryPresets()
     {
         const ChainOrder std = kDefaultOrder;
         // fuzz antes do overdrive (como nos pedais de verdade: o fuzz quer a guitarra direto)
         const ChainOrder fuzzFirst { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::drive, ModuleId::od, ModuleId::eq2,
-                                     ModuleId::amp, ModuleId::cab, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
+                                     ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
                                      ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
         return {
             { "01 Crystal Clean", {
@@ -1800,6 +2080,308 @@ namespace
                               { "amp_mid", 5.5f }, { "amp_treble", 6.5f }, { "amp_presence", 5.5f }, { "amp_master", 5.5f },
                               { "cab_model", 1 }, { "cab_highcut", 9000.0f }, { "eq_on", 0 }, { "mod_on", 1 },
                               { "dly_mix", 12 }, { "dly2_on", 0 }, { "rev_mix", 16 }, { "out_level", -4.0f } } } } },
+
+            // ---- v24: timbres de artistas (sigla do guitarrista ou trocadilho com a musica) ----
+            // Solo de estadio do floydiano: Big Muff macio num amp limpo de muita folga, 4x12, delay longo e hall.
+            { "24 Comfortably Dumb", {
+                { "out_level", -6.2f }, { "gate_thresh", -62.0f },
+                { "drv_on", 1 }, { "drv_type", 3 }, { "drv_gain", 5.5f }, { "drv_tone", 4.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -2.0f }, { "eq_mid", 2.0f }, { "eq_high", -2.5f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 440 }, { "dly_feedback", 32 }, { "dly_mix", 24 }, { "dly_tone", 5.0f }, { "dly_mod", 1.5f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.2f }, { "rev_predelay", 30 }, { "rev_mix", 20 } }, fuzzFirst, 24,
+              { { "Solo", {} },
+                { "Verse clean", { { "drv_on", 0 }, { "amp_gain", 4.0f }, { "amp_treble", 6.0f }, { "eq_on", 0 },
+                                   { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 4.5f }, { "mod_mix", 35 },
+                                   { "dly_mix", 16 }, { "rev_mix", 22 }, { "out_level", -4.4f } } } } },
+            // O "brown sound": Marshall plexi no talo (sem pedal de drive), 4x12, phaser laranja e o eco curto do Echoplex.
+            { "25 EVH Brown", {
+                { "out_level", -10.0f }, { "gate_thresh", -55.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 4.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 7.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f }, { "cab_room", 12 },
+                { "mod_on", 0 }, { "mod_mode", 1 }, { "mod_rate", 0.45f }, { "mod_depth", 4.0f }, { "mod_mix", 45 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 290 }, { "dly_feedback", 18 }, { "dly_mix", 12 }, { "dly_tone", 4.5f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 14 } }, std, 24,
+              { { "Brown", {} },
+                { "Phaser", { { "mod_on", 1 }, { "out_level", -7.7f } } },
+                { "Solo", { { "amp_gain", 7.8f }, { "dly_mix", 20 }, { "dly_feedback", 30 }, { "rev_mix", 18 }, { "out_level", -8.3f } } } } },
+            // Texas blues: Tube Screamer na frente de um Fender limpo quase quebrando, mola e nada mais.
+            { "26 Texas Puddle", {
+                { "out_level", -14.5f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 3.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 0 }, { "amp_gain", 6.5f }, { "amp_bass", 6.5f }, { "amp_mid", 5.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 7.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 25.0f },
+                { "eq_on", 1 }, { "eq_low", 3.5f }, { "eq_lowmid", 6.5f }, { "eq_mid", -2.0f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.0f }, { "rev_mix", 18 } }, std, 24,
+              { { "Lead", {} },
+                { "Rhythm", { { "od_drive", 1.5f }, { "od_level", 3.0f }, { "out_level", -14.0f } } } } },
+            // Grunge de 91: estrofe limpa com chorus aguado, refrao com o distortion laranja num amp crocante.
+            { "27 Smells Like Teen Sprite", {
+                { "out_level", -2.3f },
+                { "drv_on", 0 }, { "drv_type", 0 }, { "drv_gain", 7.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 4.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 5.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8000.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 1.2f }, { "mod_depth", 6.5f }, { "mod_mix", 50 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 24,
+              { { "Verse", {} },
+                { "Chorus", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "amp_mid", 5.0f }, { "mod_on", 0 },
+                              { "gate_thresh", -55.0f }, { "out_level", -9.2f } } },
+                { "Solo", { { "drv_on", 1 }, { "drv_gain", 8.5f }, { "amp_channel", 1 }, { "amp_gain", 6.0f }, { "amp_mid", 6.0f }, { "mod_on", 0 },
+                            { "gate_thresh", -55.0f }, { "out_level", -7.6f } } } } },
+            // Thrash do inicio dos 90: canal lead com boost apertado na frente, medios cavados, gate fechado.
+            { "28 Enter Sandwich", {
+                { "out_level", -4.5f }, { "gate_thresh", -48.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 0.5f }, { "od_tone", 6.5f }, { "od_level", 7.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.5f }, { "amp_bass", 6.0f }, { "amp_mid", 3.5f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 40.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 80.0f }, { "eq_low", 1.5f }, { "eq_mid", -3.0f }, { "eq_highmid", -1.0f }, { "eq_high", -2.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 24,
+              { { "Riff", {} },
+                { "Clean intro", { { "od_on", 0 }, { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_mid", 5.0f }, { "eq_on", 0 },
+                                   { "gate_thresh", -60.0f }, { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 25 },
+                                   { "dly_mix", 18 }, { "rev_decay", 1.8f }, { "rev_mix", 18 }, { "out_level", -4.9f } } },
+                { "Solo", { { "amp_mid", 5.5f }, { "eq_mid", 0.0f }, { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 },
+                            { "dly_feedback", 25 }, { "dly_mix", 16 }, { "rev_mix", 12 }, { "out_level", -4.3f } } } } },
+            // O eco de colcheia pontuada do guitarrista irlandes: Vox brilhante na beira, delay a 126 BPM (357 ms).
+            { "29 Where the Streets Have No Shame", {
+                { "out_level", -10.4f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 70 },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 4.0f }, { "amp_mid", 5.5f }, { "amp_treble", 7.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 110.0f }, { "cab_highcut", 9500.0f }, { "cab_micpos", 20.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -1.0f }, { "eq_mid", -2.5f }, { "eq_highmid", 3.0f }, { "eq_high", 2.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 357 }, { "dly_feedback", 42 }, { "dly_mix", 40 }, { "dly_tone", 6.0f },
+                { "dly2_on", 1 }, { "dly2_mode", 2 }, { "dly2_time", 476 }, { "dly2_feedback", 20 }, { "dly2_mix", 14 }, { "dly2_tone", 5.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.6f }, { "rev_mix", 18 } }, std, 24 },
+            // Balada psicodelica de 67: captador do braco, Marshall limpo e a caixa Leslie girando devagar.
+            { "30 Little Ping", {
+                { "out_level", -3.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 40.0f },
+                { "mod_on", 1 }, { "mod_mode", 5 }, { "mod_rate", 0.8f }, { "mod_depth", 5.0f }, { "mod_mix", 60 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.4f }, { "rev_mix", 16 } }, std, 24,
+              { { "Intro", {} },
+                { "Solo", { { "od_on", 1 }, { "od_type", 2 }, { "od_drive", 4.5f }, { "od_tone", 5.5f }, { "od_level", 4.0f },
+                            { "mod_rate", 6.5f }, { "mod_mix", 45 }, { "out_level", -6.8f } } } } },
+            // Solo de balada de estadio do cartola: Les Paul no captador do braco num JCM800, medio gordo, delay e hall.
+            { "31 November Downpour", {
+                { "out_level", -6.4f }, { "gate_thresh", -60.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 40.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -1.5f }, { "eq_mid", 2.0f }, { "eq_high", -1.5f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 25 }, { "dly_mix", 20 }, { "dly_tone", 4.5f }, { "dly_mod", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.6f }, { "rev_predelay", 25 }, { "rev_mix", 18 } }, std, 24,
+              { { "Solo", {} },
+                { "Rhythm", { { "amp_gain", 5.5f }, { "amp_mid", 6.0f }, { "eq_on", 0 }, { "dly_on", 0 }, { "rev_mix", 12 }, { "out_level", -7.4f } } },
+                { "Outro", { { "amp_gain", 7.2f }, { "dly_mix", 26 }, { "dly_feedback", 32 }, { "rev_mix", 22 }, { "out_level", -6.6f } } } } },
+
+            // ---- v25: mais generos ----
+            // Indie de Sheffield, 2013: fuzz seco e meio "quebrado" num amp morno, quase sem ambiencia.
+            { "32 Do I Wanna Snow", {
+                { "out_level", -11.4f }, { "gate_thresh", -52.0f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 6.0f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 35.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, fuzzFirst, 25,
+              { { "Riff", {} },
+                { "Chorus", { { "drv_gain", 7.5f }, { "amp_gain", 5.5f }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 18 } } } } },
+            // Pop punk de 94: plexi modificado no talo, medio na cara, palhetada abafada apertada e seca.
+            { "33 Biscuit Case", {
+                { "out_level", -9.2f }, { "gate_thresh", -52.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 5.5f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 7.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 90.0f }, { "eq_low", 1.0f }, { "eq_lowmid", -1.5f }, { "eq_mid", 1.5f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.7f }, { "rev_mix", 7 } }, std, 25,
+              { { "Verse", {} },
+                { "Chorus", { { "amp_gain", 7.6f }, { "eq_low", 2.0f }, { "out_level", -9.7f } } } } },
+            // Britpop de Manchester: Les Paul num Marshall com muito medio, parede de base e solo com eco.
+            { "34 Don't Look Back in Hangar", {
+                { "out_level", -10.0f },
+                { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 40.0f },
+                { "dly_on", 0 }, { "dly_mode", 1 }, { "dly_time", 400 }, { "dly_feedback", 25 }, { "dly_mix", 20 }, { "dly_tone", 4.5f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 16 } }, std, 25,
+              { { "Rhythm", {} },
+                { "Solo", { { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 3.0f }, { "od_tone", 5.0f }, { "od_level", 5.0f },
+                            { "dly_on", 1 }, { "rev_mix", 20 }, { "out_level", -8.6f } } } } },
+            // Garage rock de Nova York, 2001: Fender com pouca folga, timbre fino e meio "lo-fi", seco e no meio.
+            { "35 Last Byte", {
+                { "out_level", -11.9f },
+                { "od_on", 1 }, { "od_type", 2 }, { "od_drive", 3.5f }, { "od_tone", 6.0f }, { "od_level", 2.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 4.5f }, { "amp_mid", 7.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 6000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 110.0f }, { "eq_lowmid", -2.0f }, { "eq_mid", 2.5f }, { "eq_highcut", 6500.0f },
+                { "rev_on", 0 } }, std, 25,
+              { { "Rhythm", {} },
+                { "Lead", { { "od_drive", 5.5f }, { "od_level", 3.5f }, { "amp_gain", 6.0f }, { "eq_highmid", 2.0f }, { "out_level", -10.7f } } } } },
+            // Metal neoclassico de 1980: Marshall modificado + distorcao do pedal amarelo como empurrao, medio alto.
+            { "36 Crazy Drain", {
+                { "out_level", -9.5f }, { "gate_thresh", -52.0f },
+                { "drv_on", 1 }, { "drv_type", 0 }, { "drv_gain", 3.5f }, { "drv_tone", 6.0f }, { "drv_level", 3.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -2.0f }, { "eq_mid", 3.0f }, { "eq_highmid", 1.5f }, { "eq_high", -1.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.6f }, { "rev_mix", 10 } }, std, 25,
+              { { "Riff", {} },
+                { "Solo", { { "drv_gain", 4.5f }, { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.8f }, { "mod_depth", 3.0f }, { "mod_mix", 25 },
+                            { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 28 }, { "dly_mix", 20 },
+                            { "rev_mix", 16 }, { "out_level", -7.0f } } } } },
+            // Country do "boom-chicka-boom": Telecaster limpa e estalada, compressor, slapback curto e mola.
+            { "37 Folsom Prism Blues", {
+                { "out_level", -8.5f },
+                { "cmp_on", 1 }, { "cmp_sustain", 6.0f }, { "cmp_attack", 20.0f }, { "cmp_blend", 80 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 4.5f }, { "amp_mid", 5.0f }, { "amp_treble", 7.0f },
+                { "amp_presence", 6.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 10000.0f }, { "cab_micpos", 20.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 110 }, { "dly_feedback", 10 }, { "dly_mix", 22 }, { "dly_tone", 5.5f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 1.6f }, { "rev_mix", 14 } }, std, 25 },
+            // Jazz de standard: guitarra de caixa no captador do braco, limpo, sem agudo, sala pequena.
+            { "38 Autumn Sleeves", {
+                { "out_level", -1.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 6.5f }, { "amp_mid", 5.5f }, { "amp_treble", 3.0f },
+                { "amp_presence", 3.0f }, { "amp_master", 5.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 4500.0f }, { "cab_micpos", 50.0f },
+                { "eq_on", 1 }, { "eq_lowmid", 1.5f }, { "eq_highmid", -2.0f }, { "eq_high", -3.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 25 },
+            // Reggae de raiz: o "skank" seco e fino no contratempo, sem grave, mola curta.
+            { "39 Is This Glove", {
+                { "out_level", -5.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 1.5f }, { "cmp_blend", 100 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 3.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 5.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 220.0f }, { "cab_highcut", 8000.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 250.0f }, { "eq_mid", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 0.9f }, { "rev_mix", 12 } }, std, 25 },
+            // Shoegaze: fuzz gordo, vibrato que "entorta" a afinacao e um hall enorme lavando tudo.
+            { "40 Only Swallow", {
+                { "out_level", -11.0f },
+                { "drv_on", 1 }, { "drv_type", 3 }, { "drv_gain", 7.5f }, { "drv_tone", 4.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7000.0f },
+                { "mod_on", 1 }, { "mod_mode", 4 }, { "mod_rate", 4.5f }, { "mod_depth", 4.0f }, { "mod_mix", 100 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 520 }, { "dly_feedback", 35 }, { "dly_mix", 22 }, { "dly_tone", 4.0f }, { "dly_mod", 4.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 6.0f }, { "rev_predelay", 40 }, { "rev_mix", 40 } }, fuzzFirst, 25 },
+            // Blues de Memphis: limpo gordo quase quebrando, muito medio, vibrato de mao e um hall curto.
+            { "41 The Chill Is Gone", {
+                { "out_level", -11.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 6.0f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 35.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.8f }, { "rev_mix", 16 } }, std, 25 },
+            // ---- v27: terceiro lote (hard rock, classic rock, funk rock, alternativo, doom, groove metal, latino) ----
+            // Hard rock australiano: SG na ponte direto num Marshall pouco saturado. Sem pedal.
+            { "42 Highway to Shell", {
+                { "out_level", -10.6f },
+                { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 7.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f }, { "cab_room", 15 },
+                { "dly_on", 0 }, { "dly_mode", 1 }, { "dly_time", 300 }, { "dly_feedback", 15 }, { "dly_mix", 10 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 27,
+              { { "Riff", {} },
+                { "Solo", { { "amp_gain", 6.5f }, { "dly_on", 1 }, { "out_level", -8.8f } } } } },
+            // Les Paul no captador do braco num Marshall modificado; no solo, o wah meio aberto.
+            { "43 Sweet Child O' Lime", {
+                { "out_level", -6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "wah_on", 0 }, { "wah_mode", 2 }, { "wah_pos", 6.5f }, { "wah_q", 6.0f }, { "wah_mix", 100 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.6f }, { "rev_mix", 12 } }, std, 27,
+              { { "Intro", {} },
+                { "Solo", { { "wah_on", 1 }, { "amp_gain", 7.5f }, { "dly_mix", 20 }, { "out_level", -5.0f } } } } },
+            // Treble booster num combo classe A no talo, delays longos para as harmonias.
+            { "44 Killer Quiche", {
+                { "out_level", -12.6f },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 6.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 6.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 7.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 75.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_lowmid", 3.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 600 }, { "dly_feedback", 30 }, { "dly_mix", 22 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.0f }, { "rev_mix", 15 } }, std, 27 },
+            // Strat limpa no braco, compressor leve e um pouco de chorus.
+            { "45 Under the Fridge", {
+                { "out_level", -8.1f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 0 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 9000.0f }, { "cab_micpos", 25.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.6f }, { "mod_depth", 3.0f }, { "mod_mix", 25 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 27 },
+            // Verso limpo e o "chunk" de distorcao no refrao.
+            { "46 Crepe", {
+                { "out_level", -6.9f },
+                { "drv_on", 0 }, { "drv_type", 0 }, { "drv_gain", 8.0f }, { "drv_tone", 6.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.6f }, { "rev_mix", 16 } }, std, 27,
+              { { "Verse", {} },
+                { "Chorus", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "gate_thresh", -55.0f },
+                              { "rev_mix", 10 }, { "out_level", -11.7f } } } } },
+            // Strat na posicao 4, dedos e quase nada de efeito: ataque e medio.
+            { "47 Sultans of Swine", {
+                { "out_level", -9.2f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.5f }, { "cmp_attack", 15.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 25.0f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.4f }, { "rev_mix", 12 } }, std, 27 },
+            // Doom: treble booster num amp grave e cheio, 4x12 fechado.
+            { "48 Iron Pan", {
+                { "out_level", -7.9f }, { "gate_thresh", -55.0f },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 7.0f }, { "od_tone", 5.0f }, { "od_level", 5.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 7.0f }, { "amp_mid", 6.0f }, { "amp_treble", 4.5f },
+                { "amp_presence", 4.5f }, { "amp_master", 7.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 6000.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_low", 2.0f }, { "eq_lowmid", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 10 } }, std, 27 },
+            // Groove metal: muito ganho, medio cavado, gate apertado.
+            { "49 Cowboys from Shell", {
+                { "out_level", -5.5f }, { "gate_thresh", -50.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.0f }, { "od_tone", 7.0f }, { "od_level", 6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 8.0f }, { "amp_bass", 6.5f }, { "amp_mid", 2.5f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_low", 2.0f }, { "eq_mid", -3.0f }, { "eq_high", -1.0f },
+                { "dly_on", 0 }, { "dly_mode", 0 }, { "dly_time", 350 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 6 } }, std, 27,
+              { { "Riff", {} },
+                { "Solo", { { "dly_on", 1 }, { "eq_mid", 0.0f }, { "amp_mid", 4.5f }, { "out_level", -4.6f } } } } },
+            // Boogie no canal de solo, braco, medio na frente: sustain macio e cantado.
+            { "50 Samba Pa Tea", {
+                { "out_level", -5.5f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 4.5f }, { "amp_mid", 7.5f }, { "amp_treble", 5.0f },
+                { "amp_presence", 4.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_mid", 2.0f }, { "eq_high", -1.5f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 25 }, { "dly_mix", 14 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.2f }, { "rev_mix", 18 } }, std, 27 },
+            // Fuzz rasgado e brilhante num Marshall para o riff rapido.
+            { "51 Plug In Gravy", {
+                { "out_level", -11.9f }, { "gate_thresh", -50.0f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 8.0f }, { "drv_tone", 6.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_highmid", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 27 },
         };
     }
 }
@@ -1816,6 +2398,22 @@ juce::StringArray PresetManager::unknownFactoryParamIds() const
         };
         checkAll (fp.values);
         for (const auto& sc : fp.scenes) checkAll (sc.second);
+    }
+    // captadores: preset e cena que existem, texto valido
+    const auto all = factoryPresets();
+    for (const auto& pk : factoryPickups())
+    {
+        const FactoryPreset* found = nullptr;
+        for (const auto& fp : all) if (juce::String (fp.name) == pk.preset) found = &fp;
+        if (found == nullptr) { bad.add (juce::String ("pickup of a missing preset: ") + pk.preset); continue; }
+        if (Pickup::parse (pk.pickup).toString() != pk.pickup) bad.add (juce::String (pk.preset) + ": pickup " + pk.pickup);
+        for (const auto& [sceneName, pickup] : pk.scenes)
+        {
+            bool sceneFound = false;
+            for (const auto& sc : found->scenes) sceneFound |= juce::String (sc.first) == sceneName;
+            if (! sceneFound) bad.add (juce::String (pk.preset) + ": pickup of a missing scene " + sceneName);
+            if (Pickup::parse (pickup).toString() != pickup) bad.add (juce::String (pk.preset) + ": pickup " + pickup);
+        }
     }
     return bad;
 }
@@ -1881,8 +2479,20 @@ void PresetManager::restoreFactoryPresets (bool onlyOutdated, bool recreateDelet
             processor.setSceneName ((int) i, fp.scenes[i].first);
         }
         processor.selectScene (0);
+        processor.setPresetPickup ({});   // nao herda o do preset aberto
+        for (const auto& pk : factoryPickups())
+            if (juce::String (pk.preset) == fp.name)
+            {
+                processor.setPresetPickup (pk.pickup);
+                for (const auto& [sceneName, pickup] : pk.scenes)
+                    for (int i = 0; i < GuitarProcessor::kNumScenes; ++i)
+                        if (processor.isSceneUsed (i) && processor.getSceneName (i) == sceneName)
+                            processor.setScenePickup (i, pickup);
+            }
         processor.apvts.state.setProperty (ids::cabIrPath, juce::String(), nullptr);
         processor.apvts.state.setProperty (ids::ampCapturePath, juce::String(), nullptr);
+        processor.apvts.state.removeProperty (ids::matchCurve, nullptr);   // nao herda a curva do preset aberto
+        processor.apvts.state.removeProperty (ids::matchInfo, nullptr);
 
         auto xml = processor.createStateXml();
         xml->setAttribute ("presetName", fp.name);

@@ -41,6 +41,7 @@ namespace colours
             case ModuleId::mod:    return juce::Colour (0xffe36fb4);
             case ModuleId::delay:  return juce::Colour (0xff3fb6e0);
             case ModuleId::reverb: return juce::Colour (0xff3ecf8e);
+            case ModuleId::match:  return juce::Colour (0xfff08a5d);
             // segundas copias: a cor do original, mais clara (da para ver qual e qual na cadeia)
             case ModuleId::delay2: case ModuleId::mod2: case ModuleId::eq2:
                 return forModule (baseModule (m)).interpolatedWith (juce::Colours::white, 0.35f);
@@ -362,7 +363,9 @@ public:
 
     void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override
     {
-        label.setBounds (10, 1, box.getWidth() - 34, box.getHeight() - 2);
+        // "textRightInset": espaco reservado a direita (o icone de captador da caixa de presets)
+        const int inset = (int) box.getProperties().getWithDefault ("textRightInset", 0);
+        label.setBounds (10, 1, box.getWidth() - 34 - inset, box.getHeight() - 2);
         label.setFont (juce::FontOptions (15.0f));
     }
 

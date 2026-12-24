@@ -205,6 +205,7 @@ private:
         modMixKnob = nullptr;
         modTap = nullptr;
         reampButton = nullptr;
+        compareButton = nullptr;
         modeKnobs.clear();
         engineAttachment.reset();
         engineBox.reset();
@@ -370,6 +371,9 @@ private:
     void rebuild()
     {
         clear();
+        // o Comparar so vale com o painel do Match aberto: saiu dele, volta para o seu som
+        if (processor.isComparing() && ! (selection.kind == Selection::Kind::module && selection.module == ModuleId::match))
+            processor.setComparing (false);
 
         if (selection.kind == Selection::Kind::input)
         {
@@ -499,6 +503,25 @@ private:
                     addModeKnob (ids::pitCents, ids::pitMode, { 2 });
                     addModeKnob (ids::pitMix, ids::pitMode, { 1, 2 });
                     break;
+                case ModuleId::match:
+                {
+                    auto* go = addHeaderButton ("Match to reference...", 180);
+                    go->onClick = [this, go] { showMatchMenu (*go); };
+                    compareButton = addHeaderButton ("Hear reference", 150);
+                    compareButton->setClickingTogglesState (true);
+                    compareButton->setColour (juce::TextButton::buttonOnColourId, accent);
+                    compareButton->setToggleState (processor.isComparing(), juce::dontSendNotification);
+                    compareButton->setEnabled (matchReferenceFile().existsAsFile());
+                    compareButton->setTooltip (compareButton->isEnabled()
+                                                   ? "Plays the reference in place of your tone, at the same volume. Click again to go back."
+                                                   : "Match to a reference first: this button plays it in place of your tone.");
+                    compareButton->onClick = [this] { setCompare (compareButton != nullptr && compareButton->getToggleState()); };
+                    if (processor.isComparing()) setCompare (true);   // outro preset: a referencia dele (ou desliga)
+                    setVisual (new MatchCurveView (processor, accent), 190, 900);
+                    addKnob (ids::matchAmount); addKnob (ids::matchLevel);
+                    hint = matchHint();
+                    break;
+                }
                 case ModuleId::wah:
                     addModeBox (ids::wahMode);
                     addKnob (ids::wahPos);
@@ -683,7 +706,14 @@ private:
             if (h != hint) { hint = h; repaint(); }
             return;
         }
-        if (selection.kind != Selection::Kind::module || selection.module != ModuleId::amp) return;
+        if (selection.kind != Selection::Kind::module) return;
+        if (selection.module == ModuleId::match)
+        {
+            const auto h = matchHint();
+            if (h != hint) { hint = h; repaint(); if (onChainNeedsRepaint) onChainNeedsRepaint(); }
+            return;
+        }
+        if (selection.module != ModuleId::amp) return;
         const auto h = ampHint();
         if (h != hint)
         {
@@ -691,6 +721,174 @@ private:
             repaint();
             if (onChainNeedsRepaint) onChainNeedsRepaint();
         }
+    }
+
+    //==============================================================================
+    // Match (tone match): referencia (guitarra isolada) x este preset tocando um DI seu
+    juce::File matchReferenceFile() const
+    {
+        return juce::File (juce::StringArray::fromTokens (processor.getMatchInfo(), "|", {})[0]);
+    }
+
+    /** A/B: a referencia no lugar do seu som (mesmo volume), ou de volta para o seu som. */
+    void setCompare (bool on)
+    {
+        const auto ref = matchReferenceFile();
+        if (on && ! ref.existsAsFile()) on = false;
+        if (on && processor.getReferenceStatus().file != ref) processor.loadReference (ref);
+        processor.setComparing (on);
+        if (compareButton != nullptr) compareButton->setToggleState (on, juce::dontSendNotification);
+        hint = matchHint();
+        repaint();
+        if (onChainNeedsRepaint) onChainNeedsRepaint();
+    }
+
+    juce::String matchHint() const
+    {
+        if (processor.isComparing())
+        {
+            const auto st = processor.getReferenceStatus();
+            if (st.loading) return "Loading the reference...";
+            if (st.error.isNotEmpty()) return "Could not play the reference: " + st.error;
+            return "Hearing the reference at your volume" + juce::String (st.synced ? ", in sync with the Reamp DI" : "")
+                   + ". Click \"Hear reference\" again to go back to your tone.";
+        }
+        if (matchBusy) return "Analysing: playing " + matchDiName + " through this preset and comparing with " + matchRefName + "...";
+        if (matchError.isNotEmpty()) return "Could not match: " + matchError;
+        tonematch::Curve c;
+        if (! processor.getMatchCurve (c))
+            return "Load an isolated guitar track (e.g. split with Moises) and a DI of you playing a similar part: the block copies its tone.";
+        auto parts = juce::StringArray::fromTokens (processor.getMatchInfo(), "|", {});
+        juce::String h = "Matched to " + juce::File (parts[0]).getFileName();
+        if (parts.size() >= 4)
+            h << " (difference " << juce::String (parts[2].getDoubleValue(), 1) << " dB -> " << juce::String (parts[3].getDoubleValue(), 1) << " dB)";
+        return h + ". Changed the amp or cab? Match again.";
+    }
+
+    void showMatchMenu (juce::Component& target)
+    {
+        enum { kChoose = 1, kAgain, kNewDi, kClear, kFolder };
+        tonematch::Curve c;
+        const bool has = processor.getMatchCurve (c);
+        const auto parts = juce::StringArray::fromTokens (processor.getMatchInfo(), "|", {});
+        const juce::File lastRef (parts[0]);
+        const auto di = matchDi();
+
+        juce::PopupMenu menu;
+        menu.addSectionHeader ("Reference: an isolated guitar track (WAV, MP3, FLAC)");
+        menu.addItem (kChoose, "Choose a reference and match...", ! matchBusy);
+        menu.addItem (kAgain, "Match again with " + (lastRef.getFileName().isNotEmpty() ? lastRef.getFileName() : juce::String ("the same reference")),
+                      ! matchBusy && lastRef.existsAsFile());
+        menu.addSectionHeader ("Your DI: " + (di.existsAsFile() ? di.getFileName() : juce::String ("not chosen yet")));
+        menu.addItem (kNewDi, di.existsAsFile() ? "Choose another DI..." : "Choose a DI...", ! matchBusy);
+        menu.addSeparator();
+        menu.addItem (kClear, "Clear the match curve", has && ! matchBusy);
+        menu.addItem (kFolder, "Open the References folder");
+        juce::Component::SafePointer<ParamPanel> safe (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target),
+                            [safe, lastRef] (int r)
+                            {
+                                if (safe == nullptr || r == 0) return;
+                                if (r == kChoose) safe->chooseMatchReference();
+                                else if (r == kAgain) safe->startMatch (lastRef);
+                                else if (r == kNewDi) safe->chooseMatchDi ({});
+                                else if (r == kClear) { safe->processor.clearMatchCurve(); safe->matchError = {}; safe->afterResourceChange(); }
+                                else if (r == kFolder)
+                                {
+                                    GuitarProcessor::getReferencesFolder().createDirectory();
+                                    GuitarProcessor::getReferencesFolder().startAsProcess();
+                                }
+                            });
+    }
+
+    /** DI do match: o escolhido para isso, senao o que esta no Reamp, senao o da ultima analise. */
+    juce::File matchDi() const
+    {
+        if (matchDiFile.existsAsFile()) return matchDiFile;
+        const auto reamp = processor.getReampFile();
+        if (reamp.existsAsFile()) return reamp;
+        const juce::File last (juce::StringArray::fromTokens (processor.getMatchInfo(), "|", {})[1]);
+        return last.existsAsFile() ? last : juce::File();
+    }
+
+    void chooseMatchReference()
+    {
+        const auto folder = GuitarProcessor::getReferencesFolder();
+        folder.createDirectory();
+        chooser = std::make_unique<juce::FileChooser> ("Choose the reference: an isolated guitar track", folder, "*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  const auto f = fc.getResult();
+                                  if (! f.existsAsFile()) return;
+                                  if (matchDi().existsAsFile()) startMatch (f);
+                                  else chooseMatchDi (f);
+                              });
+    }
+
+    /** Escolhe o DI; se veio de "Choose a reference", ja comeca a analise. */
+    void chooseMatchDi (juce::File thenMatch)
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Choose a DI: you playing clean guitar, a part similar to the reference",
+                                                       GuitarProcessor::getDiFolder(), "*.wav;*.aif;*.aiff;*.flac");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this, thenMatch] (const juce::FileChooser& fc)
+                              {
+                                  const auto f = fc.getResult();
+                                  if (! f.existsAsFile()) return;
+                                  matchDiFile = f;
+                                  if (thenMatch.existsAsFile()) startMatch (thenMatch);
+                                  else
+                                  {
+                                      const juce::File lastRef (juce::StringArray::fromTokens (processor.getMatchInfo(), "|", {})[0]);
+                                      if (lastRef.existsAsFile()) startMatch (lastRef);
+                                  }
+                              });
+    }
+
+    void startMatch (const juce::File& reference)
+    {
+        const auto di = matchDi();
+        if (matchBusy || ! di.existsAsFile()) { if (! di.existsAsFile()) chooseMatchDi (reference); return; }
+        matchBusy = true;
+        matchError = {};
+        matchRefName = reference.getFileName();
+        matchDiName = di.getFileName();
+        hint = matchHint();
+        repaint();
+
+        std::shared_ptr<juce::XmlElement> state (processor.createStateXml().release());
+        juce::Component::SafePointer<ParamPanel> safe (this);
+        juce::Thread::launch ([safe, state, reference, di]
+        {
+            GuitarProcessor::ToneMatchResult res;
+            juce::AudioBuffer<float> refAudio, diAudio;
+            double refRate = 0, diRate = 0;
+            juce::String error;
+            if (state == nullptr) res.error = "could not read the preset";
+            else if (! GuitarProcessor::readAudioFile (reference, refAudio, refRate, error)) res.error = error;
+            else if (! GuitarProcessor::readAudioFile (di, diAudio, diRate, error, 120.0)) res.error = error;
+            else res = GuitarProcessor::computeToneMatch (*state, diAudio, diRate, refAudio, refRate);
+            juce::MessageManager::callAsync ([safe, res, reference, di]
+            {
+                if (safe != nullptr) safe->matchFinished (res, reference, di);
+            });
+        });
+    }
+
+    void matchFinished (const GuitarProcessor::ToneMatchResult& res, const juce::File& reference, const juce::File& di)
+    {
+        matchBusy = false;
+        if (! res.ok) matchError = res.error;
+        else
+        {
+            processor.setMatchCurve (res.curve, reference.getFullPathName() + "|" + di.getFullPathName() + "|"
+                                                    + juce::String (res.before, 2) + "|" + juce::String (res.after, 2));
+            if (auto* on = processor.apvts.getParameter (ids::matchOn)) on->setValueNotifyingHost (1.0f);
+            if (processor.isComparing() && processor.getReferenceStatus().file != reference) processor.loadReference (reference);
+        }
+        if (selection.kind == Selection::Kind::module && selection.module == ModuleId::match) rebuild();
+        if (onChainNeedsRepaint) onChainNeedsRepaint();
     }
 
     void chooseCapture()
@@ -779,7 +977,11 @@ private:
     std::unique_ptr<APVTS::ButtonAttachment> buttonAttachment, gateAttachment;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TextButton* reampButton = nullptr;
+    juce::TextButton* compareButton = nullptr;
     juce::Array<double> taps;
+    bool matchBusy = false;
+    juce::String matchError, matchRefName, matchDiName;
+    juce::File matchDiFile;
 };
 
 } // namespace timbre

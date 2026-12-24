@@ -64,8 +64,8 @@
   <h2 id="pacote">1. O que vem no pacote</h2>
   <p>O BundFx vem de dois jeitos — escolha um:</p>
   <ul>
-    <li><b><code>BundFx-0.8.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
-    <li><b><code>BundFx-0.8.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
+    <li><b><code>BundFx-0.11.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
+    <li><b><code>BundFx-0.11.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
   </ul>
 
   <h2 id="requisitos">2. O que você precisa</h2>
@@ -84,7 +84,7 @@
 
   <h2 id="abrir">3. Abrir pela primeira vez</h2>
   <ol>
-    <li>Com o instalador: rode <code>BundFx-0.8.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
+    <li>Com o instalador: rode <code>BundFx-0.11.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
     <li>Com o .zip: descompacte numa pasta sua (por exemplo <code>Documentos\BundFx app</code>), sem rodar de dentro do .zip, e dê dois cliques em <code>BundFx.exe</code>.</li>
     <li>O Windows pode mostrar <b>“O Windows protegeu o computador”</b>. Isso aparece com qualquer programa novo que não tem assinatura digital paga. Clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>. Só na primeira vez (vale para o instalador também).</li>
     <li>Se a BOSS ME-80 não estiver ligada, aparece um aviso. Escolha <b>Open audio settings</b> para configurar sua interface (próximo item).</li>
@@ -105,7 +105,7 @@
   <h2 id="tour">5. Tour pela tela</h2>
   <h3>A cadeia de sinal</h3>
   <ul>
-    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
+    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → Match → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
     <li><b>Delay 2, Mod 2 e EQ 2</b> são segundas cópias, com ajustes próprios. Exemplos: um <i>slapback</i> curto (Delay 2) junto com um delay longo; phaser + chorus; um EQ antes do Amp (aperta o grave do high gain, empurra o médio no solo) e outro no fim. Começam desligados, e com <b>Hide unused</b> só aparecem quando você liga.</li>
     <li><b>Mod</b> tem 10 modos: Chorus, Phaser, Tremolo, Flanger, Vibrato, <b>Rotary</b> (caixa giratória de órgão — Rate ~0,8 Hz = lento, ~6,5 Hz = rápido; troque o Rate por cena e ela acelera/freia como a de verdade), <b>Uni-Vibe</b> (o “vibe” pulsante dos anos 60), <b>Ensemble</b> (chorus de três vozes, largo), <b>Harmonic tremolo</b> (graves e agudos pulsando em oposição) e <b>Pattern tremolo</b> (picota o som em ritmo: escolha o padrão e use <b>Tap</b> no tempo da música). A dica embaixo dos knobs explica o que cada um faz em cada modo.</li>
     <li><b>Overdrive</b> (5 modelos): <i>Mid-hump</i> (o overdrive verde clássico, empurra os médios), <i>Transparent</i> (mantém o timbre da guitarra), <i>Blues</i> (aberto e suave), <i>Clean boost</i> (só volume, até +20 dB) e <i>Treble booster</i> (o booster de germânio dos anos 60; o Tone vira <b>Range</b>). Use na frente de um amp já crocante, ou empurrando a Distortion.</li>
@@ -118,7 +118,11 @@
   </ul>
   <h3>Presets</h3>
   <ul>
-    <li>Vêm 23 timbres prontos (limpos, crunch, solo, fuzz, ambient, funk, blues, metal...) — incluindo o <b>14 First Amp (Teen)</b>, uma piada: o primeiro amplificador de um adolescente, com tudo no talo, médio zerado e EQ “sorriso”. Os presets 15 a 19 (Blues Breaker, Treble Boost Rock, Muff Sustain, Swedish Death, Modern Metal) mostram os pedais novos, o <b>20 Live Scenes</b> mostra as cenas, e o <b>21 Rotary Speaker</b> (cenas Slow/Fast) e o <b>22 Vibe Lead</b> mostram as modulações novas. O <b>23 Violin Lead</b> é o lead “de violino” texano dos anos 90 (fuzz → overdrive → Marshall, tom fechado, dois delays), com cenas Lead, Intro e Rhythm. Troque pela lista ou pelas setas <kbd>←</kbd> <kbd>→</kbd>.</li>
+    <li>Vêm 51 timbres prontos (limpos, crunch, solo, fuzz, ambient, funk, blues, metal...) — incluindo o <b>14 First Amp (Teen)</b>, uma piada: o primeiro amplificador de um adolescente, com tudo no talo, médio zerado e EQ “sorriso”. Os presets 15 a 19 (Blues Breaker, Treble Boost Rock, Muff Sustain, Swedish Death, Modern Metal) mostram os pedais novos, o <b>20 Live Scenes</b> mostra as cenas, e o <b>21 Rotary Speaker</b> (cenas Slow/Fast) e o <b>22 Vibe Lead</b> mostram as modulações novas. O <b>23 Violin Lead</b> é o lead “de violino” texano dos anos 90 (fuzz → overdrive → Marshall, tom fechado, dois delays), com cenas Lead, Intro e Rhythm. Troque pela lista ou pelas setas <kbd>←</kbd> <kbd>→</kbd>.</li>
+    <li><b>24 a 51: timbres de guitarristas e músicas famosas.</b> Os nomes são siglas ou trocadilhos com a música (o “EVH”, a chuva de novembro, o “Basket”...) — o jogo é adivinhar. Cobrem rock clássico, blues texano, grunge, thrash, pós-punk de estádio, psicodelia, hard rock, indie, pop punk, britpop, garage rock, metal neoclássico, country, jazz, reggae, shoegaze, blues de Memphis, hard rock australiano, funk rock, doom, groove metal e rock latino. Quase todos têm cenas para a música inteira (ex.: <i>Verse</i>, <i>Chorus</i>, <i>Solo</i>; ou <i>Riff</i>, <i>Clean intro</i>, <i>Solo</i>).</li>
+    <li>Esses timbres soam mais fiéis com o captador certo: humbucker na ponte para os riffs pesados, humbucker do braço para os solos “de Les Paul”, single coil da ponte para o country e o reggae, single coil do braço para os blues e baladas dos anos 60. Vale testar as posições da sua guitarra.</li>
+    <li><b>Captador recomendado:</b> o iconezinho cinza ao lado do nome do preset diz com qual captador ele soa melhor — uma barra é single coil, duas barras é humbucker, barra larga é P90, contorno vazio é “tanto faz o tipo”; dos três pontinhos (braço em cima, ponte embaixo), os acesos são a posição. Passe o mouse para ler (ex.: “Best with: bridge humbucker”). Pode mudar por cena: no <b>20 Live Scenes</b>, a cena Solo pede o braço. Clique no ícone (ou no espaço dele, nos presets sem recomendação) para escolher o captador do preset ou só da cena atual; salve o preset para guardar — vai junto no <b>Share → Export</b>. No modo palco aparece maior, com o nome embaixo do preset.</li>
+    <li><b>Minha guitarra:</b> no menu do ícone, <b>My guitar</b> escolhe o tipo da sua guitarra (Strat, HSS, HSH, Les Paul/SG, Tele ou P90). Aí o ícone e o palco mostram a <i>posição da chave na sua guitarra</i> que mais se aproxima do que o preset pede — por exemplo, numa Strat, um preset feito para humbucker na ponte mostra “position 1, bridge single coil” e avisa que vai soar mais brilhante e magro (um pouco mais de ganho ajuda).</li>
     <li><b>Save</b> grava por cima, <b>Save as</b> cria um novo, <b>Delete</b> manda para a Lixeira.</li>
     <li><b>Undo / Redo</b> desfazem qualquer ajuste. <b>A / B</b> compara duas versões do mesmo som.</li>
   </ul>
@@ -142,6 +146,17 @@
   <h3>Capturas de amp reais (NAM)</h3>
   <p>No bloco <b>Amp</b>, <b>Load capture...</b> carrega uma captura <code>.nam</code> (Neural Amp Modeler) — o som de um amplificador de verdade, gravado e “aprendido” por uma rede neural. Há milhares grátis em <b>tone3000.com</b>. Guarde-as em <code>Documentos\BundFx\Captures</code> (subpastas viram submenus) e elas aparecem direto no menu. <b>Gain</b> é o quanto você empurra a entrada da captura, <b>Bass/Mid/Treble/Presence</b> ajustam depois, <b>Master</b> é o volume.</p>
   <div class="box tip">Capturas “full rig” já incluem o gabinete: nesse caso, desligue o bloco <b>Cab</b>. Capturas “amp only” (ou “DI”) pedem o gabinete ligado.</div>
+  <h3>Match: copiar o timbre de uma gravação</h3>
+  <p>O bloco <b>Match</b> (logo depois do Cab) aprende a diferença de timbre entre o seu preset e uma gravação de referência, e corrige com um EQ detalhado (cerca de 50 pontos, de 40 Hz a 16 kHz). Ele mexe só no timbre, não no volume.</p>
+  <ol>
+    <li>Separe a guitarra da música que você quer imitar — por exemplo no <b>Moises</b> (exporte só a faixa da guitarra). Quanto mais “sozinha” a guitarra, melhor. Guarde em <code>Documentos\BundFx\References</code> (WAV, MP3 ou FLAC).</li>
+    <li>Monte o preset mais parecido que conseguir (amp, ganho, gabinete): o Match acerta o EQ, não transforma um som limpo em distorcido.</li>
+    <li>Tenha um <b>DI</b> seu (guitarra limpa gravada pelo BundFx, com <b>Rec</b> + DI, ou um arquivo na pasta <code>DI</code>) tocando algo parecido com a referência — mesma região do braço, mesmo tipo de palhetada. Se o <b>Reamp</b> estiver tocando um DI, o Match usa esse.</li>
+    <li>No bloco Match, clique em <b>Match to reference...</b> → <b>Choose a reference and match...</b>. Em poucos segundos aparece a curva, o bloco liga sozinho e a dica mostra o quanto ficou mais perto (ex.: “difference 6.1 dB → 2.5 dB”).</li>
+  </ol>
+  <p><b>Amount</b> dosa a correção (100% = a curva inteira; a linha clara no gráfico mostra os 100%). <b>Level</b> ajusta o volume do bloco. A curva fica salva no preset (e vai junto no <b>Share → Export</b>); Amount e o liga/desliga podem mudar por cena. Mudou o amp ou o gabinete depois? Use <b>Match again</b>.</p>
+  <p><b>Hear reference</b> troca o seu som pela referência, no mesmo volume, para comparar tocando: clique de novo para voltar ao seu som (a troca é suave, sem estalo). O volume da referência segue o quanto você está tocando. Se o <b>Reamp</b> estiver tocando o DI da mesma gravação (mesma duração da referência), as duas andam juntas e a troca cai no mesmo ponto da música — o jeito mais fácil de ouvir só a diferença de timbre. Ao sair do bloco Match, volta sozinho para o seu som.</p>
+  <div class="box tip">Referências com outros instrumentos vazando (baixo, voz) puxam a curva para eles. Se o resultado ficar estranho, abaixe o Amount para 50–70% ou tente outro trecho da música.</div>
   <h3>Gabinete: IRs e sala 3D</h3>
   <p>No bloco <b>Cab</b>, <b>Load IR...</b> lista os IRs (arquivos <code>.wav</code> de resposta de gabinete) da pasta <code>Documentos\BundFx\IRs</code>, ou <b>Browse...</b> para pegar de outro lugar.</p>
   <p>À esquerda fica a <b>sala</b>: o alto-falante em 3D com os microfones. <b>Arraste o microfone</b> para os lados (centro do cone = mais brilho; borda = mais escuro) e para frente/trás (colado = mais grave, o “efeito de proximidade”). Escolha o tipo: <b>Dynamic</b> (o clássico), <b>Condenser</b> (mais aberto) ou <b>Ribbon</b> (mais macio). <b>Mic 2</b> liga um segundo microfone para misturar (nível no knob <b>Mic 2 level</b>). O knob <b>Room</b> acrescenta os microfones de ambiente, e o tamanho da sala (Small/Medium/Large) muda a reverberação natural. Duplo clique num mic volta à posição padrão.</p>
@@ -160,13 +175,19 @@
     <tr><td><b>Drums</b></td><td>Metrônomo (<b>Click</b>, com 2/4 a 7/4) ou batidas <b>Rock, Funk, Shuffle e Half-time</b>. Ajuste o andamento ou clique <b>Tap</b> no ritmo.</td></tr>
   </table>
   <p><b>In rec</b> decide se a música / a bateria entram na gravação do botão Record.</p>
+  <h3>Treino de solo</h3>
+  <ul>
+    <li><b>Trechos salvos:</b> marque o solo na onda e, no <b>▾</b> ao lado de <b>Loop</b>, escolha <b>Save the marked loop as...</b> (ex.: “Solo”). Da próxima vez que abrir a mesma música, o trecho está no mesmo menu: um clique marca e liga o loop.</li>
+    <li><b>Trainer</b> abre duas opções. <b>Count-in</b>: um compasso de clique (1-2-3-4 aparece na onda) no andamento da música, já com a velocidade, antes de tocar — ou antes de <i>cada</i> volta do loop, para dar tempo de respirar e pôr a mão no lugar. <b>Speed trainer</b>: com um loop ligado, começa devagar (<b>Start at</b>, ex.: 70%) e sobe sozinho (<b>Step</b>, ex.: +5%) a cada tantas voltas (<b>Every</b>) até o alvo (<b>Up to</b>, ex.: 100%). A onda mostra onde está, por exemplo “Trainer 75→100% (+5% in 1)”. Dá para mexer na velocidade à mão no meio; o trainer continua dali.</li>
+    <li>Combina com o <b>Guitar cut</b> (tira a guitarra original) e com o <b>Hear reference</b> do bloco Match (ouvir o timbre da gravação).</li>
+  </ul>
   <div class="box tip"><b>Guitar cut</b> funciona quando a guitarra está aberta para um lado da mixagem (o mais comum em rock). Guitarras no centro, junto com a voz, não dão para separar desse jeito — o BundFx avisa quando a música tem pouca guitarra nos lados.</div>
   <h3>Reamp: testar timbres sem a guitarra</h3>
   <p>No bloco <b>INPUT</b>, <b>Reamp...</b> toca em loop uma gravação de guitarra limpa (um “DI”, <code>.wav</code>) <i>no lugar</i> da entrada da interface. Assim dá para trocar presets, mexer em knobs, testar capturas e mover microfones ouvindo na hora, mesmo sem guitarra ou pedaleira ligada. Guarde seus DIs em <code>Documentos\BundFx\DI</code> — o <b>Record DI</b> do próprio BundFx grava exatamente esse tipo de arquivo. Para voltar à guitarra: <b>Reamp → Stop reamp</b>. Enquanto o reamp está ligado, o botão fica laranja e a barra de baixo mostra <b>REAMP</b>.</p>
 
   <h2 id="palco">7. Modo palco e setlists</h2>
   <ul>
-    <li><b>Stage</b> abre uma tela para ler de longe: nome do preset enorme, anterior e próximo, as 4 <b>cenas</b> do preset (clique ou <kbd>F1</kbd>–<kbd>F4</kbd>) e 8 “pedais” grandes (Pitch, Comp, Wah, Overdrive, Distortion, Mod, Delay, Reverb) que ligam com um clique ou pelas teclas <kbd>1</kbd>–<kbd>8</kbd>.</li>
+    <li><b>Stage</b> abre uma tela para ler de longe: nome do preset enorme, anterior e próximo, as 4 <b>cenas</b> do preset (clique ou <kbd>F1</kbd>–<kbd>F4</kbd>) e “pedais” grandes que ligam com um clique ou pelas teclas <kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd> e <kbd>=</kbd>. Aparecem os blocos que o preset usa (ligados agora ou em alguma cena), na ordem da cadeia, até 12 — incluindo EQ, Mod 2 e Delay 2. Se o preset usa menos de 8, o palco completa com Pitch, Comp, Wah, Overdrive, Distortion, Mod, Delay e Reverb, para dar para ligar um na hora. O número no canto de cada pedal é a tecla dele. Com a sua guitarra escolhida (no ícone de captador), embaixo do nome do preset aparece a posição da chave para usar.</li>
     <li><b>Edit setlists</b>: crie a lista do show, adicione os presets na ordem das músicas e escreva uma anotação para cada uma (ex.: “Capo 2”). Ela aparece em laranja no palco.</li>
     <li>Escolha a setlist no alto. As setas (ou um pedal) andam pelas músicas.</li>
     <li><b>Full screen</b> (<kbd>F11</kbd>) e <b>Exit stage</b> (<kbd>Esc</kbd>).</li>
@@ -198,11 +219,12 @@
     <tr><td><code>midi-map.xml</code></td><td>os pedais/controles MIDI que você configurou.</td></tr>
     <tr><td><code>Captures</code></td><td>capturas de amp <code>.nam</code> (aparecem em Amp → Load capture).</td></tr>
     <tr><td><code>IRs</code></td><td>IRs de gabinete <code>.wav</code> (aparecem em Cab → Load IR).</td></tr>
-    <tr><td><code>DI</code></td><td>gravações de guitarra limpa para o Reamp.</td></tr>
+    <tr><td><code>DI</code></td><td>gravações de guitarra limpa para o Reamp e o Match.</td></tr>
+    <tr><td><code>References</code></td><td>gravações de referência (guitarra isolada) para o bloco Match.</td></tr>
   </table>
   <p>Para desinstalar: pelo instalador, em <b>Configurações → Aplicativos instalados → BundFx</b>; na versão .zip, apague a pasta do app. Nos dois casos, <code>Documentos\BundFx</code> fica — apague à mão se quiser.</p>
   <h3>Atualizações</h3>
-  <p>O botão com a versão (<b>v0.8.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
+  <p>O botão com a versão (<b>v0.11.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
 
   <h2 id="atalhos">11. Atalhos de teclado</h2>
   <table>
@@ -214,7 +236,7 @@
     <tr><td><kbd>T</kbd></td><td>Afinador</td></tr>
     <tr><td><kbd>Espaço</kbd></td><td>Tocar / pausar a música (Play along)</td></tr>
     <tr><td><kbd>F1</kbd>–<kbd>F4</kbd></td><td>Cenas 1 a 4 (no editor e no palco)</td></tr>
-    <tr><td><kbd>1</kbd>–<kbd>8</kbd></td><td>No palco: liga/desliga os pedais</td></tr>
+    <tr><td><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd></td><td>No palco: liga/desliga os pedais (o número no canto de cada um)</td></tr>
     <tr><td><kbd>F11</kbd> / <kbd>Esc</kbd></td><td>No palco: tela cheia / sair</td></tr>
   </table>
 

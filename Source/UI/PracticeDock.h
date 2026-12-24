@@ -142,6 +142,107 @@ private:
 };
 
 //==============================================================================
+/** Treino de solo (janelinha do botao "Trainer"): contagem antes de tocar e speed trainer
+    (a velocidade sobe sozinha a cada N voltas do loop, ate o alvo). Tudo fica nas preferencias. */
+class PracticeTrainer : public juce::Component
+{
+public:
+    std::function<void()> onChange;
+
+    PracticeTrainer (juce::PropertiesFile& s) : settings (s)
+    {
+        countIn.addItem ("Off", 1);
+        countIn.addItem ("Before playing", 2);
+        countIn.addItem ("Before every loop pass", 3);
+        countIn.setSelectedId (settings.getIntValue ("countInMode", 0) + 1, juce::dontSendNotification);
+        countIn.setWantsKeyboardFocus (false);
+        countIn.setTooltip ("One bar of clicks at the song's tempo (with your speed) before the song starts, to get your hands ready.");
+        countIn.onChange = [this] { settings.setValue ("countInMode", countIn.getSelectedId() - 1); changed(); };
+        addAndMakeVisible (countIn);
+
+        enable.setButtonText ("Speed trainer: start slow, speed up as you go");
+        enable.setColour (juce::ToggleButton::textColourId, colours::text);
+        enable.setToggleState (settings.getBoolValue ("trainerOn", false), juce::dontSendNotification);
+        enable.setWantsKeyboardFocus (false);
+        enable.setTooltip ("Works while a loop is on: the loop starts at Start speed and goes up by Step every few passes, until Up to.");
+        enable.onClick = [this] { settings.setValue ("trainerOn", enable.getToggleState()); changed(); };
+        addAndMakeVisible (enable);
+
+        auto setup = [this] (juce::Slider& sl, const char* key, double lo, double hi, double step, double def)
+        {
+            styleStripSlider (sl, lo, hi, step, settings.getDoubleValue (key, def), juce::Colour (0xff9b8cff));
+            sl.setDoubleClickReturnValue (true, def);
+            sl.onValueChange = [this, &sl, key]
+            {
+                settings.setValue (key, sl.getValue());
+                if (&sl == &from && to.getValue() < from.getValue()) to.setValue (from.getValue());
+                if (&sl == &to && from.getValue() > to.getValue()) from.setValue (to.getValue());
+                changed();
+            };
+            addAndMakeVisible (sl);
+        };
+        setup (from, "trainerFrom", 50.0, 100.0, 5.0, 70.0);
+        setup (step, "trainerStep", 1.0, 10.0, 1.0, 5.0);
+        setup (every, "trainerEvery", 1.0, 8.0, 1.0, 2.0);
+        setup (to, "trainerTo", 55.0, 125.0, 5.0, 100.0);
+        for (auto* sl : { &from, &step, &every, &to }) sl->setEnabled (enable.getToggleState());
+        setSize (380, 330);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto r = getLocalBounds().reduced (16, 12);
+        float alpha = 1.0f;
+        auto label = [&g, &alpha] (juce::Rectangle<int> area, const juce::String& title, const juce::String& value)
+        {
+            g.setFont (fonts::caps (10.5f));
+            g.setColour (colours::textFaint.withMultipliedAlpha (alpha));
+            g.drawText (title, area, juce::Justification::centredLeft);
+            g.setFont (fonts::heading (14.0f));
+            g.setColour (colours::text.withMultipliedAlpha (alpha));
+            g.drawText (value, area, juce::Justification::centredRight);
+        };
+        label (r.removeFromTop (20), "COUNT-IN", {});
+        r.removeFromTop (30 + 16 + 28 + 8);
+        alpha = enable.getToggleState() ? 1.0f : 0.45f;
+        auto pct = [] (const juce::Slider& sl) { return juce::String (juce::roundToInt (sl.getValue())) + "%"; };
+        label (r.removeFromTop (20), "START AT", pct (from));          r.removeFromTop (30);
+        label (r.removeFromTop (20), "STEP", "+" + pct (step));        r.removeFromTop (30);
+        const int n = juce::roundToInt (every.getValue());
+        label (r.removeFromTop (20), "EVERY", juce::String (n) + (n == 1 ? " pass" : " passes"));  r.removeFromTop (30);
+        label (r.removeFromTop (20), "UP TO", pct (to));
+    }
+
+    void resized() override
+    {
+        auto r = getLocalBounds().reduced (16, 12);
+        countIn.setBounds (r.removeFromTop (20).removeFromRight (200).withHeight (26).translated (0, -3));
+        r.removeFromTop (30 + 16);
+        enable.setBounds (r.removeFromTop (28));
+        r.removeFromTop (8);
+        for (auto* sl : { &from, &step, &every, &to })
+        {
+            r.removeFromTop (20);
+            sl->setBounds (r.removeFromTop (26));
+            r.removeFromTop (4);
+        }
+    }
+
+private:
+    void changed()
+    {
+        for (auto* sl : { &from, &step, &every, &to }) sl->setEnabled (enable.getToggleState());
+        repaint();
+        if (onChange) onChange();
+    }
+
+    juce::PropertiesFile& settings;
+    juce::ComboBox countIn;
+    juce::ToggleButton enable;
+    juce::Slider from, step, every, to;
+};
+
+//==============================================================================
 /** Tocar junto: abre uma musica, toca com velocidade ajustavel (sem mudar o tom) e loop A-B.
     Na onda: clique = pular para o ponto; arrastar = marcar o trecho do loop; duplo clique = tirar o loop. */
 class PlayAlongStrip : public juce::Component, private juce::Timer
@@ -149,11 +250,25 @@ class PlayAlongStrip : public juce::Component, private juce::Timer
 public:
     PlayAlongStrip (GuitarProcessor& p, juce::PropertiesFile& s) : processor (p), settings (s)
     {
-        for (auto* b : { &openButton, &playButton, &loopButton, &toolsButton })
+        for (auto* b : { &openButton, &playButton, &loopButton, &sectionsButton, &trainerButton, &toolsButton })
         {
             addAndMakeVisible (b);
             b->setWantsKeyboardFocus (false);
         }
+        loopButton.setConnectedEdges (juce::Button::ConnectedOnRight);
+        sectionsButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
+        sectionsButton.setTooltip ("Saved sections of this song (e.g. Solo, Bridge): pick one to loop it, or save the marked loop");
+        sectionsButton.onClick = [this] { showSectionsMenu(); };
+        trainerButton.setTooltip ("Solo practice: count-in before playing and a speed trainer that speeds the loop up as you go");
+        trainerButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff9b8cff));
+        trainerButton.setColour (juce::TextButton::textColourOnId, juce::Colour (0xff0e0b1a));
+        trainerButton.onClick = [this]
+        {
+            auto t = std::make_unique<PracticeTrainer> (settings);
+            juce::Component::SafePointer<PlayAlongStrip> safe (this);
+            t->onChange = [safe] { if (safe != nullptr) safe->loadTrainerSettings (true); };
+            juce::CallOutBox::launchAsynchronously (std::move (t), trainerButton.getScreenBounds(), nullptr);
+        };
         openButton.setTooltip ("Open a song (WAV, MP3, FLAC, OGG, AIFF). You can also drag a file onto the window.");
         playButton.setTooltip ("Play / pause the song");
         loopButton.setTooltip ("Loop the marked section. Drag on the waveform to mark it; double-click the waveform to clear it.");
@@ -198,6 +313,7 @@ public:
         inRec.onClick = [this] { processor.playAlongInRecording = inRec.getToggleState(); settings.setValue ("playAlongInRec", inRec.getToggleState()); };
         processor.playAlongInRecording = inRec.getToggleState();
         addAndMakeVisible (inRec);
+        loadTrainerSettings (false);
 
         startTimerHz (20);
         refresh();
@@ -295,19 +411,40 @@ public:
             g.setColour (colours::text);
             g.fillRect (playX - 0.75f, waveArea.getY() + 2.0f, 1.5f, waveArea.getHeight() - 4.0f);
 
-            // nome e tempo
-            g.setFont (juce::FontOptions (11.5f));
-            g.setColour (colours::text.withAlpha (0.85f));
-            g.drawText (track->name, waveArea.reduced (10.0f, 3.0f).removeFromTop (14.0f), juce::Justification::topLeft);
-
-            // ferramentas ativas
+            // ferramentas ativas (a direita) e o nome da musica no que sobrar
             juce::StringArray tags;
+            if (const auto t = trainerText(); t.isNotEmpty()) tags.add (t);
             const float st = processor.playAlong.getPitchSemitones();
             if (st != 0.0f) tags.add ("Key " + juce::String (st > 0 ? "+" : "") + juce::String (st, st == std::floor (st) ? 0 : 1));
             if (processor.playAlong.getGuitarCut() > 0.005f) tags.add ("Guitar -" + juce::String (juce::roundToInt (processor.playAlong.getGuitarCut() * 100.0f)) + "%");
             if (processor.playAlong.getTrackBpm() > 0.0f) tags.add (juce::String (juce::roundToInt (processor.playAlong.getTrackBpm())) + " BPM" + (processor.drumSync.load() ? " + drums" : ""));
+            const juce::Font small (juce::FontOptions (11.5f));
+            auto top = waveArea.reduced (10.0f, 3.0f).removeFromTop (14.0f);
+            // onda estreita: o andamento sai primeiro, o trainer fica
+            while (tags.size() > 1 && juce::GlyphArrangement::getStringWidth (small, tags.joinIntoString ("  |  ")) > top.getWidth() * 0.7f)
+                tags.remove (tags.size() - 1);
+            const auto tagText = tags.joinIntoString ("  |  ");
+            const float tagW = juce::jmin (top.getWidth(), juce::GlyphArrangement::getStringWidth (small, tagText) + 2.0f);
+            g.setFont (small);
             g.setColour (juce::Colour (0xff9b8cff));
-            g.drawText (tags.joinIntoString ("  |  "), waveArea.reduced (10.0f, 3.0f).removeFromTop (14.0f), juce::Justification::topRight);
+            g.drawText (tagText, top.removeFromRight (tagW), juce::Justification::topRight, true);
+            top.removeFromRight (10.0f);
+            g.setColour (colours::text.withAlpha (0.85f));
+            if (top.getWidth() > 30.0f) g.drawText (track->name, top, juce::Justification::topLeft, true);
+
+            // contagem: 1 2 3 4 no meio da onda, por cima de tudo
+            if (const int beat = processor.playAlong.getCountInBeat(); beat > 0)
+            {
+                auto row = waveArea.withSizeKeepingCentre (160.0f, waveArea.getHeight());
+                g.setColour (colours::well.withAlpha (0.9f));
+                g.fillRoundedRectangle (row.reduced (0.0f, 2.0f), 6.0f);
+                g.setFont (fonts::heading (22.0f));
+                for (int k = 1; k <= 4; ++k)
+                {
+                    g.setColour (k == beat ? colours::text : colours::textFaint.withAlpha (0.6f));
+                    g.drawText (juce::String (k), row.removeFromLeft (40.0f), juce::Justification::centred);
+                }
+            }
         }
 
         g.setColour (colours::neutral);
@@ -328,25 +465,27 @@ public:
         auto b = getLocalBounds().reduced (0, 10).withTrimmedRight (16);
         openButton.setBounds (b.removeFromLeft (70));  b.removeFromLeft (8);
         playButton.setBounds (b.removeFromLeft (70));  b.removeFromLeft (8);
-        loopButton.setBounds (b.removeFromLeft (62));  b.removeFromLeft (8);
-        toolsButton.setBounds (b.removeFromLeft (62));  b.removeFromLeft (16);
+        loopButton.setBounds (b.removeFromLeft (56));
+        sectionsButton.setBounds (b.removeFromLeft (24));  b.removeFromLeft (8);
+        trainerButton.setBounds (b.removeFromLeft (66));  b.removeFromLeft (8);
+        toolsButton.setBounds (b.removeFromLeft (56));  b.removeFromLeft (12);
 
         inRec.setBounds (b.removeFromRight (74));
         b.removeFromRight (10);
-        auto vol = b.removeFromRight (176);
+        auto vol = b.removeFromRight (150);
         volLabel = vol.removeFromLeft (28).toFloat();
         vol.removeFromLeft (6);
         volValue = vol.removeFromRight (50).toFloat().withTrimmedLeft (6.0f);
         volume.setBounds (vol);
         b.removeFromRight (10);
-        auto sp = b.removeFromRight (190);
-        speedLabel = sp.removeFromLeft (44).toFloat();
+        auto sp = b.removeFromRight (166);
+        speedLabel = sp.removeFromLeft (40).toFloat();
         sp.removeFromLeft (6);
         speedValue = sp.removeFromRight (44).toFloat().withTrimmedLeft (6.0f);
         speed.setBounds (sp);
 
         b.removeFromRight (8);
-        timeArea = b.removeFromRight (112).toFloat();
+        timeArea = b.removeFromRight (96).toFloat();
         b.removeFromRight (6);
         waveArea = b.toFloat();
     }
@@ -408,7 +547,11 @@ private:
 
     void applyLoop()
     {
-        if (loopButton.getToggleState() && selA >= 0.0 && selB > selA) processor.playAlong.setLoop (selA, selB);
+        if (loopButton.getToggleState() && selA >= 0.0 && selB > selA)
+        {
+            processor.playAlong.setLoop (selA, selB);
+            startTrainer();
+        }
         else
         {
             processor.playAlong.setLoop (-1.0, -1.0);
@@ -449,7 +592,159 @@ private:
         if (track != nullptr && ! loading && std::abs (track->sampleRate - processor.getCurrentSampleRate()) > 1.0)
             loadFile (file, processor.playAlong.getPositionSeconds());
         refresh();
+        stepTrainer();
         if (processor.playAlong.isPlaying() || loading) repaint();
+    }
+
+    //==============================================================================
+    // Speed trainer
+    bool loopActive() const { return processor.playAlong.getLoopA() >= 0.0 && processor.playAlong.getLoopB() > processor.playAlong.getLoopA(); }
+
+    void loadTrainerSettings (bool restart)
+    {
+        processor.playAlong.setCountIn (settings.getIntValue ("countInMode", 0));
+        const bool wasOn = trainerOn;
+        trainerOn = settings.getBoolValue ("trainerOn", false);
+        trainerFrom = settings.getDoubleValue ("trainerFrom", 70.0);
+        trainerStep = settings.getDoubleValue ("trainerStep", 5.0);
+        trainerEvery = juce::jmax (1, settings.getIntValue ("trainerEvery", 2));
+        trainerTo = juce::jmax (trainerFrom, settings.getDoubleValue ("trainerTo", 100.0));
+        trainerButton.setToggleState (trainerOn || settings.getIntValue ("countInMode", 0) > 0, juce::dontSendNotification);
+        // ligou agora (ou mudou o comeco) com um loop marcado: recomeca do Start
+        if (restart && trainerOn && (! wasOn || speed.getValue() < trainerFrom)) startTrainer();
+        repaint();
+    }
+
+    void startTrainer()
+    {
+        if (! trainerOn || ! loopActive()) return;
+        trainerMark = processor.playAlong.getLoopPasses();
+        speed.setValue (trainerFrom, juce::sendNotificationSync);
+    }
+
+    /** A cada trainerEvery voltas completas, +trainerStep, ate trainerTo. Respeita ajustes a mao no meio. */
+    void stepTrainer()
+    {
+        if (! trainerOn || ! loopActive()) return;
+        const int passes = processor.playAlong.getLoopPasses();
+        if (passes < trainerMark) trainerMark = passes;   // loop novo (zerou)
+        if (passes - trainerMark < trainerEvery || speed.getValue() >= trainerTo) return;
+        trainerMark = passes;
+        speed.setValue (juce::jmin (trainerTo, speed.getValue() + trainerStep), juce::sendNotificationSync);
+    }
+
+    juce::String trainerText() const
+    {
+        if (! trainerOn || ! loopActive()) return {};
+        const int now = juce::roundToInt (speed.getValue()), target = juce::roundToInt (trainerTo);
+        if (now >= target) return "Trainer: " + juce::String (target) + "% reached";
+        const int left = juce::jmax (1, trainerEvery - (processor.playAlong.getLoopPasses() - trainerMark));
+        return "Trainer " + juce::String (now) + juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x92")) + juce::String (target)
+             + "% (+" + juce::String (juce::roundToInt (trainerStep)) + "% in " + juce::String (left) + ")";
+    }
+
+    //==============================================================================
+    // Trechos salvos (por musica: nome do arquivo + duracao, para valer mesmo se mudar de pasta)
+    struct Section { juce::String name; double a = 0, b = 0; };
+
+    juce::String songKey() const
+    {
+        return file.getFileName() + "|" + juce::String (juce::roundToInt (processor.playAlong.getLengthSeconds() * 10.0));
+    }
+
+    std::vector<Section> loadSections() const
+    {
+        std::vector<Section> list;
+        if (auto xml = settings.getXmlValue ("playAlongSections"))
+            if (auto* song = xml->getChildByAttribute ("key", songKey()))
+                for (auto* e : song->getChildIterator())
+                    list.push_back ({ e->getStringAttribute ("name"), e->getDoubleAttribute ("a"), e->getDoubleAttribute ("b") });
+        return list;
+    }
+
+    void saveSections (const std::vector<Section>& list)
+    {
+        auto xml = settings.getXmlValue ("playAlongSections");
+        if (xml == nullptr) xml = std::make_unique<juce::XmlElement> ("SECTIONS");
+        if (auto* old = xml->getChildByAttribute ("key", songKey())) xml->removeChildElement (old, true);
+        if (! list.empty())
+        {
+            auto* song = xml->createNewChildElement ("SONG");
+            song->setAttribute ("key", songKey());
+            for (const auto& s : list)
+            {
+                auto* e = song->createNewChildElement ("SECTION");
+                e->setAttribute ("name", s.name);
+                e->setAttribute ("a", s.a);
+                e->setAttribute ("b", s.b);
+            }
+        }
+        settings.setValue ("playAlongSections", xml.get());
+        settings.saveIfNeeded();
+    }
+
+    void showSectionsMenu()
+    {
+        if (processor.playAlong.getTrack() == nullptr) return;
+        const auto list = loadSections();
+        const bool marked = selA >= 0.0 && selB > selA;
+        juce::PopupMenu m, del;
+        m.addSectionHeader ("Sections of this song");
+        for (int i = 0; i < (int) list.size(); ++i)
+        {
+            const auto& s = list[(size_t) i];
+            const bool current = marked && std::abs (s.a - selA) < 0.01 && std::abs (s.b - selB) < 0.01;
+            m.addItem (100 + i, s.name + "   " + fmt (s.a) + "-" + fmt (s.b), true, current && loopButton.getToggleState());
+            del.addItem (200 + i, s.name);
+        }
+        if (list.empty()) m.addItem (-1, "None yet: drag on the waveform to mark a loop, then save it", false, false);
+        m.addSeparator();
+        m.addItem (1, "Save the marked loop as...", marked);
+        if (! list.empty()) m.addSubMenu ("Delete", del);
+
+        juce::Component::SafePointer<PlayAlongStrip> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sectionsButton), [safe, list] (int id)
+        {
+            if (safe == nullptr || id <= 0) return;
+            if (id == 1) { safe->askSectionName(); return; }
+            if (id >= 200)
+            {
+                auto copy = list;
+                copy.erase (copy.begin() + (id - 200));
+                safe->saveSections (copy);
+                return;
+            }
+            const auto& s = list[(size_t) (id - 100)];
+            safe->selA = s.a;
+            safe->selB = s.b;
+            safe->loopButton.setToggleState (true, juce::dontSendNotification);
+            safe->applyLoop();
+            safe->processor.playAlong.seek (s.a);
+        });
+    }
+
+    void askSectionName()
+    {
+        const auto list = loadSections();
+        auto* w = new juce::AlertWindow ("Save section", "Name for " + fmt (selA) + "-" + fmt (selB) + " (e.g. Solo, Intro riff):",
+                                         juce::MessageBoxIconType::NoIcon, this);
+        w->addTextEditor ("name", list.empty() ? juce::String ("Solo") : "Section " + juce::String ((int) list.size() + 1));
+        w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<PlayAlongStrip> safe (this);
+        const double a = selA, b = selB;
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, a, b] (int result)
+        {
+            if (safe == nullptr || result != 1) return;
+            const auto name = w->getTextEditorContents ("name").trim();
+            if (name.isEmpty()) return;
+            auto list = safe->loadSections();
+            // mesmo nome: substitui (remarcar o solo sem criar outro)
+            list.erase (std::remove_if (list.begin(), list.end(), [&name] (const Section& s) { return s.name == name; }), list.end());
+            list.push_back ({ name, a, b });
+            std::sort (list.begin(), list.end(), [] (const Section& x, const Section& y) { return x.a < y.a; });
+            safe->saveSections (list);
+        }), true);
     }
 
     void refresh()
@@ -457,6 +752,7 @@ private:
         const bool has = processor.playAlong.getTrack() != nullptr;
         playButton.setEnabled (has);
         loopButton.setEnabled (has);
+        sectionsButton.setEnabled (has);
         toolsButton.setEnabled (has);
         const bool playing = processor.playAlong.isPlaying();
         if (playing != wasPlaying || ! has)
@@ -472,9 +768,13 @@ private:
 
     GuitarProcessor& processor;
     juce::PropertiesFile& settings;
-    juce::TextButton openButton { "Open" }, playButton { "Play" }, loopButton { "Loop" }, toolsButton { "Tools" };
+    juce::TextButton openButton { "Open" }, playButton { "Play" }, loopButton { "Loop" }, toolsButton { "Tools" },
+                     sectionsButton { juce::String::charToString ((juce::juce_wchar) 0x25BE) }, trainerButton { "Trainer" };
     juce::Slider speed, volume;
     juce::ToggleButton inRec { "In rec" };
+    bool trainerOn = false;
+    double trainerFrom = 70.0, trainerStep = 5.0, trainerTo = 100.0;
+    int trainerEvery = 2, trainerMark = 0;
     juce::Rectangle<float> waveArea, timeArea, speedLabel, speedValue, volLabel, volValue;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::File file;

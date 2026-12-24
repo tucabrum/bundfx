@@ -5,7 +5,7 @@
 namespace timbre
 {
 /** Os blocos reordenaveis da cadeia. Novos blocos entram sempre no fim (os numeros ficam salvos em presets). */
-enum class ModuleId { drive = 0, amp, cab, delay, reverb, mod, comp, eq, pitch, wah, od, delay2, mod2, eq2, count };
+enum class ModuleId { drive = 0, amp, cab, delay, reverb, mod, comp, eq, pitch, wah, od, delay2, mod2, eq2, match, count };
 
 constexpr int kNumModules = (int) ModuleId::count;
 
@@ -40,6 +40,7 @@ inline juce::String moduleName (ModuleId m)
         case ModuleId::delay2: return "Delay 2";
         case ModuleId::mod2:   return "Mod 2";
         case ModuleId::eq2:    return "EQ 2";
+        case ModuleId::match:  return "Match";
         default: break;
     }
     return {};
@@ -63,6 +64,7 @@ inline juce::String modulePrefix (ModuleId m)
         case ModuleId::delay2: return "dly2";
         case ModuleId::mod2:   return "mod2";
         case ModuleId::eq2:    return "eq2";
+        case ModuleId::match:  return "match";
         default: break;
     }
     return {};
@@ -197,11 +199,19 @@ namespace ids
     inline const juce::String wahQ     { "wah_q" };
     inline const juce::String wahMix   { "wah_mix" };
 
+    // Match (tone match com uma referencia)
+    inline const juce::String matchOn     { "match_on" };
+    inline const juce::String matchAmount { "match_amount" };
+    inline const juce::String matchLevel  { "match_level" };
+
     // Propriedades de estado (nao sao parametros)
     inline const juce::Identifier chainOrder { "chainOrder" };          // formato antigo (ate 8 blocos, 3 bits cada)
     inline const juce::Identifier chainOrderList { "chainOrderList" };  // formato atual: "pit,cmp,wah,drv,..." 
     inline const juce::Identifier cabIrPath  { "cabIrPath" };
     inline const juce::Identifier ampCapturePath { "ampCapturePath" };
+    inline const juce::Identifier matchCurve { "matchCurve" };   // 53 valores em dB (1/6 de oitava, 40 Hz-16 kHz)
+    inline const juce::Identifier matchInfo  { "matchInfo" };    // "referencia.wav|DI.wav" (para mostrar no painel)
+    inline const juce::Identifier pickup     { "pickup" };       // captador recomendado (Pickup.h); tambem em cada SCENE
 }
 
 inline const juce::StringArray& cabModelNames()
@@ -216,7 +226,7 @@ inline juce::String blockNameForParamId (const juce::String& id)
     static const std::pair<const char*, const char*> blocks[] = {
         { "pit", "Pitch" }, { "cmp", "Comp" }, { "wah", "Wah" }, { "od", "Overdrive" }, { "drv", "Distortion" }, { "amp", "Amp" }, { "cab", "Cab" },
         { "eq", "EQ" }, { "mod", "Mod" }, { "dly", "Delay" }, { "rev", "Reverb" },
-        { "dly2", "Delay 2" }, { "mod2", "Mod 2" }, { "eq2", "EQ 2" } };
+        { "dly2", "Delay 2" }, { "mod2", "Mod 2" }, { "eq2", "EQ 2" }, { "match", "Match" } };
     const auto prefix = id.upToFirstOccurrenceOf ("_", false, false);
     for (const auto& [pre, name] : blocks)
         if (prefix == pre) return name;
@@ -408,6 +418,11 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addDelay (ModuleId::delay2, 110.0f, 10.0f, 20.0f);
     addMod (ModuleId::mod2, 1, 0.5f);
     addEq (ModuleId::eq2);
+
+    // Match: desligado; a curva vem de "Match to reference..." (fica no estado, nao e parametro)
+    addBool  (ids::matchOn, "Match on", false);
+    addFloat (ids::matchAmount, "Amount", pct, 100.0f, "%");
+    addFloat (ids::matchLevel, "Level", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB");
 
     return { p.begin(), p.end() };
 }

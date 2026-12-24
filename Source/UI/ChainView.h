@@ -79,6 +79,14 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             return "Detune " + juce::String (value (ids::pitCents), 0) + " c";
         }
         case ModuleId::wah:    return choiceText (ids::wahMode);
+        case ModuleId::match:
+        {
+            if (processor.isComparing()) return "Hearing reference";
+            tonematch::Curve c;
+            if (! processor.getMatchCurve (c)) return "No reference";
+            const juce::File ref (processor.getMatchInfo().upToFirstOccurrenceOf ("|", false, false));
+            return juce::String (juce::roundToInt (value (ids::matchAmount))) + "%  " + ref.getFileNameWithoutExtension();
+        }
         case ModuleId::mod:
             if ((int) value (ids::modMode) == 9)   // Pattern tremolo: padrao + BPM
                 return choiceText (ids::modPattern) + "  " + juce::String (juce::roundToInt (value (ids::modRate) * 60.0f)) + " BPM";

@@ -3,6 +3,7 @@
 #include "ChainView.h"
 #include "TunerPanel.h"
 #include "SceneBar.h"
+#include "PickupBadge.h"
 
 namespace timbre
 {
@@ -344,6 +345,23 @@ public:
         repaint();
     }
 
+    /** Captador recomendado: icone maior e o nome embaixo do preset (nada quando nao ha). */
+    void setPickup (const Pickup& p, const GuitarLayout* guitar)
+    {
+        Pickup shown = p;
+        juce::String label = p.describe();
+        if (guitar != nullptr && p.isSet())
+        {
+            const auto s = guitar->suggest (p);
+            shown = s.sounds;
+            label = s.text;
+        }
+        if (shown.toString() == pickup.toString() && label == pickupLabel) return;
+        pickup = shown;
+        pickupLabel = label;
+        repaint();
+    }
+
     void setSetlists (const juce::StringArray& names, const juce::String& active)
     {
         setlistBox.clear (juce::dontSendNotification);
@@ -359,15 +377,49 @@ public:
 
     void visibilityChanged() override
     {
-        if (isVisible()) { startTimerHz (20); grabKeyboardFocus(); }
+        if (isVisible()) { refreshPedals(); startTimerHz (20); grabKeyboardFocus(); }
         else { stopTimer(); setTunerVisible (false); }
     }
 
-    static const std::array<ModuleId, 8>& pedals()
+    /** Pedais do palco: os blocos que o preset usa (ligados agora ou em alguma cena), na ordem da
+        cadeia, ate 12 (teclas 1-9, 0, - e =). Com menos de 8 em uso, completa com os 8 de sempre
+        (Pitch, Comp, Wah, Overdrive, Distortion, Mod, Delay, Reverb) para dar para ligar na hora. */
+    static constexpr int kMaxPedals = 12;
+    const std::vector<ModuleId>& pedals() const { return pedalList; }
+
+    static std::vector<ModuleId> choosePedals (const GuitarProcessor& p)
     {
-        static const std::array<ModuleId, 8> p { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::od, ModuleId::drive,
-                                                 ModuleId::mod, ModuleId::delay, ModuleId::reverb };
-        return p;
+        static const ModuleId classic[] = { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::od, ModuleId::drive,
+                                            ModuleId::mod, ModuleId::delay, ModuleId::reverb };
+        std::vector<ModuleId> chosen;
+        auto pick = [&chosen] (ModuleId m)
+        {
+            if (m == ModuleId::amp || m == ModuleId::cab || m == ModuleId::match) return;   // sempre ligados / nao sao pedal
+            if (std::find (chosen.begin(), chosen.end(), m) == chosen.end() && (int) chosen.size() < kMaxPedals) chosen.push_back (m);
+        };
+        const auto order = p.getOrder();
+        for (const auto m : order) if (p.isModuleUsed (m)) pick (m);
+        for (const auto m : classic) if (chosen.size() < 8) pick (m);
+        // na ordem da cadeia
+        std::sort (chosen.begin(), chosen.end(), [&order] (ModuleId a, ModuleId b)
+        {
+            return std::find (order.begin(), order.end(), a) < std::find (order.begin(), order.end(), b);
+        });
+        return chosen;
+    }
+
+    /** Tecla do pedal i: 1-9, 0, -, = */
+    static juce::juce_wchar pedalKey (int i) { return i < 9 ? (juce::juce_wchar) ('1' + i) : i == 9 ? '0' : i == 10 ? '-' : '='; }
+    static int pedalForKey (juce::juce_wchar c)
+    {
+        for (int i = 0; i < kMaxPedals; ++i) if (pedalKey (i) == c) return i;
+        return -1;
+    }
+
+    void refreshPedals()
+    {
+        auto next = choosePedals (processor);
+        if (next != pedalList) { pedalList = std::move (next); hover = -1; repaint(); }
     }
 
     void togglePedal (int index)
@@ -409,6 +461,20 @@ public:
         while (size > 28.0f && juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), currentName) > nameArea.getWidth() - 40.0f)
             g.setFont (fonts::heading (size -= 4.0f));
         g.drawText (currentName.isEmpty() ? juce::String ("No preset") : currentName, nameArea, juce::Justification::centred);
+
+        if (pickup.isSet())
+        {
+            // icone de 26 px + "BRIDGE HUMBUCKER", centrados
+            const auto label = pickupLabel.toUpperCase();
+            const juce::Font font (fonts::caps (14.0f));
+            const float textW = juce::GlyphArrangement::getStringWidth (font, label);
+            auto row = pickupArea.withSizeKeepingCentre (juce::jmin (pickupArea.getWidth(), 26.0f + 12.0f + textW), 26.0f);
+            draw::pickup (g, row.removeFromLeft (26.0f), pickup, colours::textDim, colours::textFaint.withAlpha (0.6f));
+            row.removeFromLeft (12.0f);
+            g.setColour (colours::textDim);
+            g.setFont (font);
+            g.drawText (label, row, juce::Justification::centredLeft, true);
+        }
 
         if (note.isNotEmpty())
         {
@@ -479,6 +545,7 @@ public:
         prevArea = centre.removeFromLeft (juce::jmin (220.0f, centre.getWidth() * 0.18f));
         nextArea = centre.removeFromRight (prevArea.getWidth());
         noteArea = centre.removeFromBottom (44.0f);
+        pickupArea = centre.removeFromBottom (34.0f);
         nameArea = centre.withTrimmedTop (24.0f);
         tuner.setBounds (getLocalBounds().withTrimmedTop (58).withTrimmedBottom (86).reduced (60, 20));
     }
@@ -536,7 +603,7 @@ private:
         auto head = inner.removeFromTop (22.0f);
         g.setColour (on ? colours::text.withAlpha (0.7f) : colours::textFaint);
         g.setFont (juce::FontOptions (13.0f));
-        g.drawText (juce::String (index + 1), head, juce::Justification::centredLeft);
+        g.drawText (juce::String::charToString (pedalKey (index)), head, juce::Justification::centredLeft);
         if (on) draw::glowDot (g, { head.getRight() - 6.0f, head.getCentreY() }, 6.0f, c);
         else { g.setColour (juce::Colour (0xff3a3e46)); g.fillEllipse (head.getRight() - 12.0f, head.getCentreY() - 6.0f, 12.0f, 12.0f); }
 
@@ -559,13 +626,16 @@ private:
         {
             case ModuleId::pitch: return "Pitch";   case ModuleId::comp: return "Comp";    case ModuleId::wah: return "Wah";
             case ModuleId::od: return "Overdrive";  case ModuleId::drive: return "Distortion";  case ModuleId::mod: return "Mod";      case ModuleId::delay: return "Delay";
-            case ModuleId::reverb: return "Reverb"; default: break;
+            case ModuleId::reverb: return "Reverb"; case ModuleId::match: return "Match";
+            case ModuleId::eq: return "EQ";         case ModuleId::eq2: return "EQ 2";     case ModuleId::mod2: return "Mod 2";
+            case ModuleId::delay2: return "Delay 2"; default: break;
         }
         return {};
     }
 
     void timerCallback() override
     {
+        if (++pedalTick % 10 == 0 || pedalList.empty()) refreshPedals();   // preset ou cena trocados
         const auto st = processor.looper.getState();
         const bool rec = st == Looper::State::recording || st == Looper::State::overdubbing;
         const bool playing = st == Looper::State::playing || st == Looper::State::overdubbing;
@@ -587,7 +657,11 @@ private:
     SceneBar scenes;
     juce::ComboBox setlistBox;
     juce::String currentName, prevName, nextName, positionText, note;
+    Pickup pickup;
+    juce::String pickupLabel;
+    juce::Rectangle<float> pickupArea;
     juce::Rectangle<float> nameArea, noteArea, prevArea, nextArea, pedalArea, looperTitle, looperBar;
-    int hover = -1;
+    std::vector<ModuleId> pedalList;
+    int hover = -1, pedalTick = 0;
 };
 } // namespace timbre
