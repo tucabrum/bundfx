@@ -2048,6 +2048,20 @@ static int runPracticeTests (const juce::StringArray& args)
             check (texts && scenes && inSolo && kept && cleared && removed,
                    "Captador recomendado: texto e descricao; um por cena (solo no braco); vai no arquivo do preset; limpar volta ao do preset");
 
+            {
+                // palco: bloco usado = ligado agora ou em alguma cena
+                GuitarProcessor u;
+                auto setOn = [&u] (ModuleId m, bool on) { u.apvts.getParameter (bypassParamId (m))->setValueNotifyingHost (on ? 1.0f : 0.0f); };
+                setOn (ModuleId::delay2, false);
+                setOn (ModuleId::eq2, false);
+                u.selectScene (1);                 // cena 2: copia, com o Delay 2 ligado
+                setOn (ModuleId::delay2, true);
+                u.selectScene (0);                 // volta: Delay 2 desligado aqui
+                const bool used = ! (u.apvts.getRawParameterValue (bypassParamId (ModuleId::delay2))->load() > 0.5f)
+                               && u.isModuleUsed (ModuleId::delay2) && ! u.isModuleUsed (ModuleId::eq2);
+                check (used, "Palco: o Delay 2 ligado so na cena 2 conta como usado (aparece como pedal); EQ 2 desligado em todas nao");
+            }
+
             // minha guitarra: a posicao equivalente na chave
             struct G { const char* guitar; const char* want; const char* slot; bool same; };
             bool all = true;

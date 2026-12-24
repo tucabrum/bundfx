@@ -155,6 +155,8 @@ public:
     void clearScene (int index);
     /** Todas as cenas vazias, cena 1 atual (o som nao muda). */
     void resetScenes();
+    /** O bloco esta ligado agora ou em alguma cena (o palco mostra esses). */
+    bool isModuleUsed (ModuleId m) const;
     // Captador recomendado (texto de Pickup): o do preset e, se quiser, um diferente por cena
     // (ex.: ponte no riff, braco no solo). Vai junto no arquivo do preset e no Share.
     /** O que vale agora: o da cena atual, senao o do preset. */

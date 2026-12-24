@@ -850,7 +850,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     if (onStage && ! key.getModifiers().isAnyModifierKeyDown())
     {
         const auto c = key.getTextCharacter();
-        if (c >= '1' && c <= '8') { stage->togglePedal ((int) (c - '1')); return true; }
+        if (const int pedal = StageView::pedalForKey (c); pedal >= 0) { stage->togglePedal (pedal); return true; }
         if (c == 't' || c == 'T') { stage->setTunerVisible (! stage->isTunerVisible()); return true; }
         const int code = key.getKeyCode();
         if (code == juce::KeyPress::upKey)   { stepPreset (-1); return true; }

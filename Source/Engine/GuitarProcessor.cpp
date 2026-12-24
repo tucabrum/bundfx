@@ -1204,6 +1204,17 @@ void GuitarProcessor::resetScenes()
         apvts.state.removeChild (scenes, nullptr);
 }
 
+bool GuitarProcessor::isModuleUsed (ModuleId m) const
+{
+    const auto id = bypassParamId (m);
+    if (auto* v = apvts.getRawParameterValue (id); v != nullptr && v->load() > 0.5f) return true;
+    const auto scenes = apvts.state.getChildWithName (kScenes);
+    for (int i = 0; i < scenes.getNumChildren(); ++i)
+        if (const auto p = scenes.getChild (i).getChildWithProperty ("id", id); p.isValid() && (float) p.getProperty ("value") > 0.5f)
+            return true;
+    return false;
+}
+
 juce::String GuitarProcessor::getPresetPickup() const { return apvts.state.getProperty (ids::pickup).toString(); }
 
 juce::String GuitarProcessor::getScenePickup (int index) const { return sceneTree (index).getProperty (ids::pickup).toString(); }
