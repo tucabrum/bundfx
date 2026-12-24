@@ -213,6 +213,7 @@ private:
         knobs.clear();
         headerExtras.clear();
         comboAttachment.reset();
+        ampModelAttachment.reset();
         buttonAttachment.reset();
         gateAttachment.reset();
         modeBox.reset();
@@ -342,6 +343,35 @@ private:
         modeBox->onChange = [this] { updateEnablement(); if (onChainNeedsRepaint) onChainNeedsRepaint(); };
     }
 
+    /** Lista de modelos do Amp, agrupada (Clean / Crunch / High gain / Capture). O indice salvo no
+        preset nao segue a ordem exibida, entao a ligacao com o parametro e pelo id do item. */
+    void addAmpModelBox()
+    {
+        modeBox = std::make_unique<juce::ComboBox>();
+        for (const auto& g : AmpModule::groups())
+        {
+            modeBox->addSectionHeading (g.name);
+            for (const auto m : g.models)
+                modeBox->addItem (AmpModule::channelNames()[(int) m], (int) m + 1);
+        }
+        addAndMakeVisible (*modeBox);
+        if (auto* param = processor.apvts.getParameter (ids::ampChannel))
+        {
+            ampModelAttachment = std::make_unique<juce::ParameterAttachment> (*param, [this] (float v)
+            {
+                if (modeBox != nullptr) modeBox->setSelectedId (juce::roundToInt (v) + 1, juce::dontSendNotification);
+            }, nullptr);
+            ampModelAttachment->sendInitialUpdate();
+        }
+        modeBox->onChange = [this]
+        {
+            if (ampModelAttachment != nullptr && modeBox->getSelectedId() > 0)
+                ampModelAttachment->setValueAsCompleteGesture ((float) (modeBox->getSelectedId() - 1));
+            updateEnablement();
+            if (onChainNeedsRepaint) onChainNeedsRepaint();
+        };
+    }
+
     void addPowerToggle (const juce::String& id, const juce::String& text)
     {
         powerToggle = std::make_unique<juce::TextButton> (text);
@@ -431,7 +461,7 @@ private:
                     addKnob (ids::drvLevel);
                     break;
                 case ModuleId::amp:
-                    addModeBox (ids::ampChannel);
+                    addAmpModelBox();
                     {
                         auto* load = addHeaderButton ("Load capture...", 130);
                         load->onClick = [this, load] { showCaptureMenu (*load); };
@@ -543,7 +573,8 @@ private:
     juce::String ampHint() const
     {
         if ((int) processor.apvts.getRawParameterValue (ids::ampChannel)->load() != (int) AmpModule::Channel::capture)
-            return "Master also drives the power amp (with sag). For hi-gain, turn on the Overdrive (Mid-hump) with low Drive and high Level before the Amp.";
+            return AmpModule::channelDescription ((int) processor.apvts.getRawParameterValue (ids::ampChannel)->load())
+                   + " Master also drives the power amp (with sag).";
 
         const auto st = processor.getCaptureStatus();
         if (st.loading) return "Loading " + st.file + "...";
@@ -974,6 +1005,7 @@ private:
     std::unique_ptr<juce::ComboBox> modeBox;
     std::unique_ptr<juce::TextButton> powerToggle;
     std::unique_ptr<APVTS::ComboBoxAttachment> comboAttachment;
+    std::unique_ptr<juce::ParameterAttachment> ampModelAttachment;
     std::unique_ptr<APVTS::ButtonAttachment> buttonAttachment, gateAttachment;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TextButton* reampButton = nullptr;

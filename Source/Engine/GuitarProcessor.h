@@ -354,7 +354,8 @@ public:
     bool load (const juce::File& file);
     bool remove (const juce::File& file);
     void restoreFactoryPresets (bool onlyOutdated = false, bool recreateDeleted = false);
-    /** Ids dos presets de fabrica (e das cenas deles) que nao existem como parametro: erro de digitacao. */
+    /** Erros nos presets de fabrica: ids que nao existem como parametro (erro de digitacao), cena 1 com
+        ajustes (ela e o proprio preset; as outras nascem dela), captadores de preset/cena inexistente. */
     juce::StringArray unknownFactoryParamIds() const;
 
     //------------------------------------------------------------------------------
