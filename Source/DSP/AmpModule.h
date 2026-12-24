@@ -158,7 +158,7 @@ public:
             case Channel::brit800:  return "1980s British master-volume head: tight, aggressive midrange crunch. Hard rock, Slash.";
             case Channel::fatBrit:  return "Thick British midrange with loose, fat lows. Stoner, doom, fuzz-friendly.";
             case Channel::smoothOd: return "Boutique overdrive amp: smooth, vocal sustain with a mid push. Blues and fusion leads.";
-            case Channel::markLead: return "Californian cascaded lead with a V-shaped graphic EQ: focused, tight and singing. Thrash rhythms, prog leads.";
+            case Channel::markLead: return "Californian cascaded lead: thick, focused mids and singing sustain. For a scooped rhythm, lower Mid. Leads, thrash, prog.";
             case Channel::modernHi: return "1990s rectified high gain: very tight lows, scooped mids, saggy power. Modern metal, drop tunings.";
             default: break;
         }
@@ -526,12 +526,13 @@ private:
           v.stages = 3; v.gainLo = 14; v.gainHi = 48; v.inHpHz = 90; v.brightDb = 1; v.stageLpHz = { 9000, 7000, 5500, 6000 };
           v.pushHz = 1000; v.pushDb = 5; v.stack = 7; v.parts = { 250*k, 250*k, 25*k, 100*k, 470*p, 22*n, 22*n };
           v.sag = 0.3f; v.asym = 0.05f; v.outLpHz = 11000; }
-        { auto& v = at (Channel::markLead); v.measured = { 17.8f, 19.2f, 19.9f, 20.3f, 20.6f };
-          // lead em cascata + EQ grafico em V
-          v.stages = 4; v.gainLo = 22; v.gainHi = 58; v.inHpHz = 130; v.brightDb = 2; v.stageLpHz = { 10000, 8000, 7000, 6000 };
-          v.pushHz = 900; v.pushDb = 3; v.stack = 8; v.parts = { 250*k, 250*k, 25*k, 100*k, 250*p, 100*n, 47*n };
-          v.post1Hz = 750; v.post1Db = -4; v.post1Q = 0.7f; v.post2Hz = 3200; v.post2Db = 2; v.post2Q = 0.8f;
-          v.sag = 0.2f; v.asym = 0.05f; v.outLpHz = 12000; }
+        { auto& v = at (Channel::markLead); v.measured = { 15.2f, 17.1f, 18.0f, 18.4f, 18.6f };
+          // lead em cascata focado nos medios (sem o EQ grafico em V, que no amp e opcional): agudos
+          // macios entre os estagios, realce em 750 Hz e o fizz acima de 3,5 kHz domado
+          v.stages = 4; v.gainLo = 22; v.gainHi = 58; v.inHpHz = 120; v.brightDb = 1; v.stageLpHz = { 9500, 7500, 6000, 5500 };
+          v.pushHz = 750; v.pushDb = 6; v.stack = 8; v.parts = { 220*k, 1*M, 22*k, 33*k, 470*p, 22*n, 22*n };
+          v.post1Hz = 3800; v.post1Db = -2; v.post1Q = 0.7f;
+          v.sag = 0.2f; v.asym = 0.05f; v.outLpHz = 11000; }
         { auto& v = at (Channel::modernHi); v.measured = { 15.4f, 16.8f, 17.5f, 17.9f, 18.1f };
           // retificado: grave muito firme, medios cavados, potencia com sag
           v.stages = 4; v.gainLo = 26; v.gainHi = 62; v.inHpHz = 150; v.brightDb = 2; v.stageLpHz = { 11000, 9000, 7000, 6000 };

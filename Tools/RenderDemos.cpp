@@ -369,7 +369,43 @@ static int runModuleTests (const juce::StringArray& args)
             std::cout << line << "   |" << rawLine << "\n";
         }
         if (args.contains ("--calibrate-amps"))
+        {
             std::cout << "\nTabelas para o AmpModule (measured):\n" << table;
+            // corpo de cada modelo (Gain 6, knobs em 5): energia 400-1200 Hz contra 2-5 kHz, e centroide
+            std::cout << "\nCorpo (dB medios - agudos) e centroide espectral (Hz), Gain 6:\n";
+            for (int ch = 0; ch < AmpModule::kNumChannels; ++ch)
+            {
+                if (ch == (int) AmpModule::Channel::capture) continue;
+                AmpModule amp;
+                amp.prepare (sr, 128);
+                amp.setParameters (ch, 6, 5, 5, 5, 5, 5);
+                amp.reset();
+                juce::AudioBuffer<float> b; b.makeCopyOf (di2);
+                processInBlocks (amp, b);
+                constexpr int order = 13, size = 1 << order;
+                juce::dsp::FFT fft (order);
+                std::vector<double> power (size / 2, 0.0);
+                std::vector<float> frame (size * 2);
+                for (int pos = 0; pos + size < b.getNumSamples(); pos += size / 2)
+                {
+                    for (int i = 0; i < size; ++i)
+                        frame[(size_t) i] = b.getSample (0, pos + i) * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) size));
+                    std::fill (frame.begin() + size, frame.end(), 0.0f);
+                    fft.performFrequencyOnlyForwardTransform (frame.data());
+                    for (int k = 0; k < size / 2; ++k) power[(size_t) k] += (double) frame[(size_t) k] * frame[(size_t) k];
+                }
+                double mids = 0, highs = 0, num = 0, den = 0;
+                for (int k = 1; k < size / 2; ++k)
+                {
+                    const double hz = k * sr / size;
+                    if (hz >= 400 && hz <= 1200) mids += power[(size_t) k];
+                    if (hz >= 2000 && hz <= 5000) highs += power[(size_t) k];
+                    if (hz >= 80 && hz <= 8000) { num += hz * power[(size_t) k]; den += power[(size_t) k]; }
+                }
+                std::cout << "  " << AmpModule::channelNames()[ch].paddedRight (' ', 18) << juce::String (10.0 * std::log10 (mids / highs), 1).paddedLeft (' ', 7)
+                          << juce::String (juce::roundToInt (num / den)).paddedLeft (' ', 8) << "\n";
+            }
+        }
         check (legacyWorst < 0.3f, "Amp: Clean/Crunch/Lead soam como antes (diferenca maxima " + juce::String (legacyWorst, 2) + " dB das tabelas originais)");
         check (balanceWorst < 1.5f, "Amp: volume equilibrado entre os " + juce::String (AmpModule::kNumChannels - 1)
                                     + " modelos (desvio maximo " + juce::String (balanceWorst, 1) + " dB, " + balanceWho + ")");
