@@ -1780,7 +1780,8 @@ namespace
     // v9: volume do 10 (+1,5 dB).
     // v10: cadeia com 10 blocos (Pitch e Wah entram desligados nos presets antigos).
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
-    constexpr int kFactoryVersion = 23;
+    // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
+    constexpr int kFactoryVersion = 25;
 
     std::vector<FactoryPreset> factoryPresets()
     {
@@ -1987,6 +1988,208 @@ namespace
                               { "cab_model", 1 }, { "cab_highcut", 9000.0f }, { "eq_on", 0 }, { "mod_on", 1 },
                               { "dly_mix", 12 }, { "dly2_on", 0 }, { "rev_mix", 16 }, { "out_level", -4.0f } } } } },
 
+            // ---- v24: timbres de artistas (sigla do guitarrista ou trocadilho com a musica) ----
+            // Solo de estadio do floydiano: Big Muff macio num amp limpo de muita folga, 4x12, delay longo e hall.
+            { "24 Comfortably Dumb", {
+                { "out_level", -6.2f }, { "gate_thresh", -62.0f },
+                { "drv_on", 1 }, { "drv_type", 3 }, { "drv_gain", 5.5f }, { "drv_tone", 4.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -2.0f }, { "eq_mid", 2.0f }, { "eq_high", -2.5f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 440 }, { "dly_feedback", 32 }, { "dly_mix", 24 }, { "dly_tone", 5.0f }, { "dly_mod", 1.5f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.2f }, { "rev_predelay", 30 }, { "rev_mix", 20 } }, fuzzFirst, 24,
+              { { "Solo", {} },
+                { "Verse clean", { { "drv_on", 0 }, { "amp_gain", 4.0f }, { "amp_treble", 6.0f }, { "eq_on", 0 },
+                                   { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 4.5f }, { "mod_mix", 35 },
+                                   { "dly_mix", 16 }, { "rev_mix", 22 }, { "out_level", -4.4f } } } } },
+            // O "brown sound": Marshall plexi no talo (sem pedal de drive), 4x12, phaser laranja e o eco curto do Echoplex.
+            { "25 EVH Brown", {
+                { "out_level", -10.0f }, { "gate_thresh", -55.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 4.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 7.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f }, { "cab_room", 12 },
+                { "mod_on", 0 }, { "mod_mode", 1 }, { "mod_rate", 0.45f }, { "mod_depth", 4.0f }, { "mod_mix", 45 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 290 }, { "dly_feedback", 18 }, { "dly_mix", 12 }, { "dly_tone", 4.5f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 14 } }, std, 24,
+              { { "Brown", {} },
+                { "Phaser", { { "mod_on", 1 }, { "out_level", -7.7f } } },
+                { "Solo", { { "amp_gain", 7.8f }, { "dly_mix", 20 }, { "dly_feedback", 30 }, { "rev_mix", 18 }, { "out_level", -8.3f } } } } },
+            // Texas blues: Tube Screamer na frente de um Fender limpo quase quebrando, mola e nada mais.
+            { "26 Texas Puddle", {
+                { "out_level", -14.5f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 3.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 0 }, { "amp_gain", 6.5f }, { "amp_bass", 6.5f }, { "amp_mid", 5.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 7.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 25.0f },
+                { "eq_on", 1 }, { "eq_low", 3.5f }, { "eq_lowmid", 6.5f }, { "eq_mid", -2.0f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.0f }, { "rev_mix", 18 } }, std, 24,
+              { { "Lead", {} },
+                { "Rhythm", { { "od_drive", 1.5f }, { "od_level", 3.0f }, { "out_level", -14.0f } } } } },
+            // Grunge de 91: estrofe limpa com chorus aguado, refrao com o distortion laranja num amp crocante.
+            { "27 Smells Like Teen Sprite", {
+                { "out_level", -2.3f },
+                { "drv_on", 0 }, { "drv_type", 0 }, { "drv_gain", 7.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 4.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 5.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8000.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 1.2f }, { "mod_depth", 6.5f }, { "mod_mix", 50 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 24,
+              { { "Verse", {} },
+                { "Chorus", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "amp_mid", 5.0f }, { "mod_on", 0 },
+                              { "gate_thresh", -55.0f }, { "out_level", -9.2f } } },
+                { "Solo", { { "drv_on", 1 }, { "drv_gain", 8.5f }, { "amp_channel", 1 }, { "amp_gain", 6.0f }, { "amp_mid", 6.0f }, { "mod_on", 0 },
+                            { "gate_thresh", -55.0f }, { "out_level", -7.6f } } } } },
+            // Thrash do inicio dos 90: canal lead com boost apertado na frente, medios cavados, gate fechado.
+            { "28 Enter Sandwich", {
+                { "out_level", -4.5f }, { "gate_thresh", -48.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 0.5f }, { "od_tone", 6.5f }, { "od_level", 7.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.5f }, { "amp_bass", 6.0f }, { "amp_mid", 3.5f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 40.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 80.0f }, { "eq_low", 1.5f }, { "eq_mid", -3.0f }, { "eq_highmid", -1.0f }, { "eq_high", -2.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 24,
+              { { "Riff", {} },
+                { "Clean intro", { { "od_on", 0 }, { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_mid", 5.0f }, { "eq_on", 0 },
+                                   { "gate_thresh", -60.0f }, { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 25 },
+                                   { "dly_mix", 18 }, { "rev_decay", 1.8f }, { "rev_mix", 18 }, { "out_level", -4.9f } } },
+                { "Solo", { { "amp_mid", 5.5f }, { "eq_mid", 0.0f }, { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 },
+                            { "dly_feedback", 25 }, { "dly_mix", 16 }, { "rev_mix", 12 }, { "out_level", -4.3f } } } } },
+            // O eco de colcheia pontuada do guitarrista irlandes: Vox brilhante na beira, delay a 126 BPM (357 ms).
+            { "29 Where the Streets Have No Shame", {
+                { "out_level", -10.4f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 70 },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 4.0f }, { "amp_mid", 5.5f }, { "amp_treble", 7.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 110.0f }, { "cab_highcut", 9500.0f }, { "cab_micpos", 20.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -1.0f }, { "eq_mid", -2.5f }, { "eq_highmid", 3.0f }, { "eq_high", 2.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 357 }, { "dly_feedback", 42 }, { "dly_mix", 40 }, { "dly_tone", 6.0f },
+                { "dly2_on", 1 }, { "dly2_mode", 2 }, { "dly2_time", 476 }, { "dly2_feedback", 20 }, { "dly2_mix", 14 }, { "dly2_tone", 5.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.6f }, { "rev_mix", 18 } }, std, 24 },
+            // Balada psicodelica de 67: captador do braco, Marshall limpo e a caixa Leslie girando devagar.
+            { "30 Little Ping", {
+                { "out_level", -3.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 40.0f },
+                { "mod_on", 1 }, { "mod_mode", 5 }, { "mod_rate", 0.8f }, { "mod_depth", 5.0f }, { "mod_mix", 60 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.4f }, { "rev_mix", 16 } }, std, 24,
+              { { "Intro", {} },
+                { "Solo", { { "od_on", 1 }, { "od_type", 2 }, { "od_drive", 4.5f }, { "od_tone", 5.5f }, { "od_level", 4.0f },
+                            { "mod_rate", 6.5f }, { "mod_mix", 45 }, { "out_level", -6.8f } } } } },
+            // Solo de balada de estadio do cartola: Les Paul no captador do braco num JCM800, medio gordo, delay e hall.
+            { "31 November Downpour", {
+                { "out_level", -6.4f }, { "gate_thresh", -60.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 40.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -1.5f }, { "eq_mid", 2.0f }, { "eq_high", -1.5f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 25 }, { "dly_mix", 20 }, { "dly_tone", 4.5f }, { "dly_mod", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.6f }, { "rev_predelay", 25 }, { "rev_mix", 18 } }, std, 24,
+              { { "Solo", {} },
+                { "Rhythm", { { "amp_gain", 5.5f }, { "amp_mid", 6.0f }, { "eq_on", 0 }, { "dly_on", 0 }, { "rev_mix", 12 }, { "out_level", -7.4f } } },
+                { "Outro", { { "amp_gain", 7.2f }, { "dly_mix", 26 }, { "dly_feedback", 32 }, { "rev_mix", 22 }, { "out_level", -6.6f } } } } },
+
+            // ---- v25: mais generos ----
+            // Indie de Sheffield, 2013: fuzz seco e meio "quebrado" num amp morno, quase sem ambiencia.
+            { "32 Do I Wanna Snow", {
+                { "out_level", -11.4f }, { "gate_thresh", -52.0f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 6.0f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 35.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, fuzzFirst, 25,
+              { { "Riff", {} },
+                { "Chorus", { { "drv_gain", 7.5f }, { "amp_gain", 5.5f }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 18 } } } } },
+            // Pop punk de 94: plexi modificado no talo, medio na cara, palhetada abafada apertada e seca.
+            { "33 Biscuit Case", {
+                { "out_level", -9.2f }, { "gate_thresh", -52.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 5.5f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 7.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 90.0f }, { "eq_low", 1.0f }, { "eq_lowmid", -1.5f }, { "eq_mid", 1.5f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.7f }, { "rev_mix", 7 } }, std, 25,
+              { { "Verse", {} },
+                { "Chorus", { { "amp_gain", 7.6f }, { "eq_low", 2.0f }, { "out_level", -9.7f } } } } },
+            // Britpop de Manchester: Les Paul num Marshall com muito medio, parede de base e solo com eco.
+            { "34 Don't Look Back in Hangar", {
+                { "out_level", -10.0f },
+                { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 40.0f },
+                { "dly_on", 0 }, { "dly_mode", 1 }, { "dly_time", 400 }, { "dly_feedback", 25 }, { "dly_mix", 20 }, { "dly_tone", 4.5f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 16 } }, std, 25,
+              { { "Rhythm", {} },
+                { "Solo", { { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 3.0f }, { "od_tone", 5.0f }, { "od_level", 5.0f },
+                            { "dly_on", 1 }, { "rev_mix", 20 }, { "out_level", -8.6f } } } } },
+            // Garage rock de Nova York, 2001: Fender com pouca folga, timbre fino e meio "lo-fi", seco e no meio.
+            { "35 Last Byte", {
+                { "out_level", -11.9f },
+                { "od_on", 1 }, { "od_type", 2 }, { "od_drive", 3.5f }, { "od_tone", 6.0f }, { "od_level", 2.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 4.5f }, { "amp_mid", 7.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 6000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 110.0f }, { "eq_lowmid", -2.0f }, { "eq_mid", 2.5f }, { "eq_highcut", 6500.0f },
+                { "rev_on", 0 } }, std, 25,
+              { { "Rhythm", {} },
+                { "Lead", { { "od_drive", 5.5f }, { "od_level", 3.5f }, { "amp_gain", 6.0f }, { "eq_highmid", 2.0f }, { "out_level", -10.7f } } } } },
+            // Metal neoclassico de 1980: Marshall modificado + distorcao do pedal amarelo como empurrao, medio alto.
+            { "36 Crazy Drain", {
+                { "out_level", -9.5f }, { "gate_thresh", -52.0f },
+                { "drv_on", 1 }, { "drv_type", 0 }, { "drv_gain", 3.5f }, { "drv_tone", 6.0f }, { "drv_level", 3.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_lowmid", -2.0f }, { "eq_mid", 3.0f }, { "eq_highmid", 1.5f }, { "eq_high", -1.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.6f }, { "rev_mix", 10 } }, std, 25,
+              { { "Riff", {} },
+                { "Solo", { { "drv_gain", 4.5f }, { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.8f }, { "mod_depth", 3.0f }, { "mod_mix", 25 },
+                            { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 28 }, { "dly_mix", 20 },
+                            { "rev_mix", 16 }, { "out_level", -7.0f } } } } },
+            // Country do "boom-chicka-boom": Telecaster limpa e estalada, compressor, slapback curto e mola.
+            { "37 Folsom Prism Blues", {
+                { "out_level", -8.5f },
+                { "cmp_on", 1 }, { "cmp_sustain", 6.0f }, { "cmp_attack", 20.0f }, { "cmp_blend", 80 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 4.5f }, { "amp_mid", 5.0f }, { "amp_treble", 7.0f },
+                { "amp_presence", 6.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 10000.0f }, { "cab_micpos", 20.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 110 }, { "dly_feedback", 10 }, { "dly_mix", 22 }, { "dly_tone", 5.5f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 1.6f }, { "rev_mix", 14 } }, std, 25 },
+            // Jazz de standard: guitarra de caixa no captador do braco, limpo, sem agudo, sala pequena.
+            { "38 Autumn Sleeves", {
+                { "out_level", -1.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 6.5f }, { "amp_mid", 5.5f }, { "amp_treble", 3.0f },
+                { "amp_presence", 3.0f }, { "amp_master", 5.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 4500.0f }, { "cab_micpos", 50.0f },
+                { "eq_on", 1 }, { "eq_lowmid", 1.5f }, { "eq_highmid", -2.0f }, { "eq_high", -3.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 25 },
+            // Reggae de raiz: o "skank" seco e fino no contratempo, sem grave, mola curta.
+            { "39 Is This Glove", {
+                { "out_level", -5.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 1.5f }, { "cmp_blend", 100 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 3.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 5.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 220.0f }, { "cab_highcut", 8000.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 250.0f }, { "eq_mid", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 0.9f }, { "rev_mix", 12 } }, std, 25 },
+            // Shoegaze: fuzz gordo, vibrato que "entorta" a afinacao e um hall enorme lavando tudo.
+            { "40 Only Swallow", {
+                { "out_level", -11.0f },
+                { "drv_on", 1 }, { "drv_type", 3 }, { "drv_gain", 7.5f }, { "drv_tone", 4.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7000.0f },
+                { "mod_on", 1 }, { "mod_mode", 4 }, { "mod_rate", 4.5f }, { "mod_depth", 4.0f }, { "mod_mix", 100 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 520 }, { "dly_feedback", 35 }, { "dly_mix", 22 }, { "dly_tone", 4.0f }, { "dly_mod", 4.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 6.0f }, { "rev_predelay", 40 }, { "rev_mix", 40 } }, fuzzFirst, 25 },
+            // Blues de Memphis: limpo gordo quase quebrando, muito medio, vibrato de mao e um hall curto.
+            { "41 The Chill Is Gone", {
+                { "out_level", -11.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 6.0f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 35.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.8f }, { "rev_mix", 16 } }, std, 25 },
         };
     }
 }
