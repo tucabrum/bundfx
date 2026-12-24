@@ -1839,7 +1839,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 29;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71
+    constexpr int kFactoryVersion = 30;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -2578,10 +2578,13 @@ namespace
                 { "mod_on", 1 }, { "mod_mode", 4 }, { "mod_rate", 0.6f }, { "mod_depth", 2.0f }, { "mod_mix", 100 },
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 350 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
                 { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 20 } }, std, 29 },
-            // Intro com a afinacao ondulando (vibrato de fita e eco com "wow"); depois o limpo seco e funkeado.
+            // Intro: nota sem ataque que chega deslizando (Defretter), afinacao ondulando (vibrato de fita) e eco
+            // com "wow". Swell: as notas sobem do silencio (Slow Gear). Groove: o limpo seco e funkeado.
             { "69 Tea Among Shrubs", {
                 { "out_level", -5.8f },
                 { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 60 },
+                { "spc_on", 1 }, { "spc_mode", 1 }, { "spc_sens", 5.0f }, { "spc_attack", 6.0f }, { "spc_tone", 4.5f },
+                { "spc_glide", 4.0f }, { "spc_level", 0.5f },
                 { "amp_channel", 0 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 5.0f },
                 { "amp_presence", 4.5f }, { "amp_master", 6.0f },
                 { "cab_model", 0 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 6000.0f }, { "cab_micpos", 30.0f },
@@ -2590,7 +2593,8 @@ namespace
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 30 }, { "dly_mix", 18 }, { "dly_mod", 5.0f },
                 { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 16 } }, std, 29,
               { { "Intro", {} },
-                { "Groove", { { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 2.5f }, { "mod_mix", 20 }, { "dly_on", 0 },
+                { "Swell", { { "spc_mode", 0 }, { "spc_rise", 450.0f }, { "spc_level", 0.0f }, { "dly_mix", 24 }, { "rev_mix", 22 } } },
+                { "Groove", { { "spc_on", 0 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 2.5f }, { "mod_mix", 20 }, { "dly_on", 0 },
                               { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 10 } } } } },
             // Limpo quente com ensemble, eco analogico e hall; no final, o solo bem distorcido (fuzz tipo Big Muff).
             { "70 Steven", {
