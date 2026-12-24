@@ -2398,6 +2398,9 @@ juce::StringArray PresetManager::unknownFactoryParamIds() const
         };
         checkAll (fp.values);
         for (const auto& sc : fp.scenes) checkAll (sc.second);
+        // a cena 1 e o proprio preset: as outras cenas nascem dela, entao ajustes nela vazariam para todas
+        if (! fp.scenes.empty() && ! fp.scenes.front().second.empty())
+            bad.add (juce::String (fp.name) + ": scene 1 must be empty (put its settings in the preset itself)");
     }
     // captadores: preset e cena que existem, texto valido
     const auto all = factoryPresets();
