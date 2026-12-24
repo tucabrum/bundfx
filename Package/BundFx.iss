@@ -1,5 +1,5 @@
 ; Instalador do BundFx (Inno Setup 6). Gerado pelo package.ps1:
-;   ISCC.exe /DAppVersion=0.11.0 /DBuildDir=C:\...\build\timbre Package\BundFx.iss
+;   ISCC.exe /DAppVersion=0.12.0 /DBuildDir=C:\...\build\timbre Package\BundFx.iss
 ; Instala o app em Arquivos de Programas, o plugin VST3 (opcional) na pasta padrao de VST3,
 ; atalhos e desinstalador. Presets, IRs, capturas e gravacoes (Documentos\BundFx) nunca sao apagados.
 
