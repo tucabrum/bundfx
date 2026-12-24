@@ -8,9 +8,10 @@ namespace timbre
 // Pitch primeiro (rastreia melhor o sinal limpo), Comp e Wah como pedais antes do drive,
 // EQ depois do gabinete (molda o timbre final), Mod/Delay/Reverb como no loop de efeitos de um amp.
 // EQ 2 fica antes do Amp (molda como ele distorce), Mod 2 e Delay 2 logo depois dos originais.
+// Match logo depois do gabinete: corrige o timbre do amp+gabinete, antes do EQ final e dos efeitos.
 static const ChainOrder kDefaultOrder { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::od, ModuleId::drive, ModuleId::eq2,
-                                        ModuleId::amp, ModuleId::cab, ModuleId::eq, ModuleId::mod, ModuleId::mod2, ModuleId::delay,
-                                        ModuleId::delay2, ModuleId::reverb };
+                                        ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
+                                        ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
 
 const ChainOrder& GuitarProcessor::defaultOrder() { return kDefaultOrder; }
 
@@ -57,6 +58,7 @@ GuitarProcessor::GuitarProcessor()
     pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
     wahMode = p (ids::wahMode); wahPos = p (ids::wahPos); wahSens = p (ids::wahSens); wahRate = p (ids::wahRate);
     wahQ = p (ids::wahQ); wahMix = p (ids::wahMix);
+    matchAmount = p (ids::matchAmount); matchLevel = p (ids::matchLevel);
 
     for (int m = 0; m < kNumModules; ++m)
         bypass[(size_t) m] = p (bypassParamId ((ModuleId) m));
@@ -65,6 +67,7 @@ GuitarProcessor::GuitarProcessor()
     apvts.state.setProperty (ids::cabIrPath, juce::String(), nullptr);
     apvts.state.setProperty (ids::ampCapturePath, juce::String(), nullptr);
     for (const auto& id : cabImpulseParams()) apvts.addParameterListener (id, this);
+    apvts.addParameterListener (ids::matchAmount, this);   // o filtro do Match e refeito fora da thread de audio
 
     recThread.startThread();
 }
@@ -107,6 +110,7 @@ void GuitarProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     eq2.prepare (sampleRate, maxBlock);
     pitch.prepare (sampleRate, maxBlock);
     wah.prepare (sampleRate, maxBlock);
+    match.prepare (sampleRate, maxBlock);
     looper.prepare (sampleRate);
     playAlong.prepare (sampleRate);
     drums.prepare (sampleRate);
@@ -175,6 +179,7 @@ void GuitarProcessor::pushParametersToModules()
     pitch.setParameters ((int) pitMode->load(), (int) pitEngine->load(), pitSemis->load(), pitCents->load(),
                          pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
     wah.setParameters ((int) wahMode->load(), wahPos->load(), wahSens->load(), wahRate->load(), wahQ->load(), wahMix->load());
+    match.setLevel (matchLevel->load());
     inGainSm.setTargetValue (dbToGain (inGain->load()));
     outGainSm.setTargetValue (dbToGain (outLevel->load()));
 }
@@ -197,6 +202,7 @@ void GuitarProcessor::processModule (ModuleId m, juce::AudioBuffer<float>& b)
         case ModuleId::delay2: delay2.process (b); break;
         case ModuleId::mod2:   mod2.process (b); break;
         case ModuleId::eq2:    eq2.process (b); break;
+        case ModuleId::match:  match.process (b); break;
         default: break;
     }
 }
@@ -219,6 +225,7 @@ void GuitarProcessor::resetModule (ModuleId m)
         case ModuleId::delay2: delay2.reset(); break;
         case ModuleId::mod2:   mod2.reset(); break;
         case ModuleId::eq2:    eq2.reset(); break;
+        case ModuleId::match:  match.reset(); break;
         default: break;
     }
 }
@@ -599,7 +606,91 @@ void GuitarProcessor::parameterChanged (const juce::String&, float) { triggerAsy
 void GuitarProcessor::refreshResources (bool synchronous)
 {
     cab.updateImpulse ((int) p (ids::cabModel)->load(), getCabUserIrPath(), getMicSetup());
+    tonematch::Curve curve {};
+    const bool hasCurve = getMatchCurve (curve);
+    match.update (curve, hasCurve, matchAmount->load());
     syncCapture (synchronous);
+}
+
+void GuitarProcessor::setMatchCurve (const tonematch::Curve& c, const juce::String& info)
+{
+    apvts.state.setProperty (ids::matchCurve, tonematch::toString (c), nullptr);
+    apvts.state.setProperty (ids::matchInfo, info, nullptr);
+    triggerAsyncUpdate();
+}
+
+void GuitarProcessor::clearMatchCurve()
+{
+    apvts.state.removeProperty (ids::matchCurve, nullptr);
+    apvts.state.removeProperty (ids::matchInfo, nullptr);
+    triggerAsyncUpdate();
+}
+
+bool GuitarProcessor::getMatchCurve (tonematch::Curve& c) const
+{
+    return tonematch::fromString (apvts.state.getProperty (ids::matchCurve).toString(), c);
+}
+
+bool GuitarProcessor::readAudioFile (const juce::File& file, juce::AudioBuffer<float>& out, double& rate, juce::String& error, double maxSeconds)
+{
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (file));
+    if (reader == nullptr || reader->lengthInSamples <= 0) { error = "Could not read " + file.getFileName(); return false; }
+    const int len = (int) juce::jmin (reader->lengthInSamples, (juce::int64) (reader->sampleRate * maxSeconds));
+    out.setSize ((int) juce::jlimit (1u, 2u, reader->numChannels), len);
+    reader->read (&out, 0, len, 0, true, out.getNumChannels() > 1);
+    rate = reader->sampleRate;
+    return true;
+}
+
+GuitarProcessor::ToneMatchResult GuitarProcessor::computeToneMatch (const juce::XmlElement& presetState, const juce::AudioBuffer<float>& di, double diRate,
+                                                                    const juce::AudioBuffer<float>& reference, double referenceRate)
+{
+    ToneMatchResult res;
+    if (di.getNumSamples() < (int) (diRate * 3.0)) { res.error = "The DI is too short (use at least 10 seconds of playing)"; return res; }
+    const auto ref = tonematch::measure (reference, referenceRate);
+    if (ref.frames < 8) { res.error = "The reference is too short or silent"; return res; }
+
+    // toca o DI pelo preset num processador so para isso (o do app continua tocando)
+    auto render = [&] (const tonematch::Curve* curve)
+    {
+        GuitarProcessor proc;
+        proc.offline = true;
+        proc.restoreStateXml (presetState);
+        if (curve != nullptr) proc.setMatchCurve (*curve, {});
+        else proc.clearMatchCurve();
+        if (auto* on = proc.apvts.getParameter (ids::matchOn)) on->setValueNotifyingHost (curve != nullptr ? 1.0f : 0.0f);
+        if (auto* amt = proc.apvts.getParameter (ids::matchAmount)) amt->setValueNotifyingHost (amt->convertTo0to1 (100.0f));
+        constexpr int block = 512;
+        proc.setPlayConfigDetails (2, 2, diRate, block);
+        proc.prepareToPlay (diRate, block);
+        proc.updateCabImpulseNow();
+        juce::Thread::sleep (300);   // o convolver troca o IR numa thread propria
+        juce::AudioBuffer<float> io (2, block);
+        juce::MidiBuffer midi;
+        // e so troca durante o processamento: um segundo de silencio antes
+        for (int i = 0; i < (int) (diRate / block); ++i) { io.clear(); proc.processBlock (io, midi); }
+        juce::AudioBuffer<float> out (2, di.getNumSamples());
+        for (int pos = 0; pos < di.getNumSamples(); pos += block)
+        {
+            const int n = juce::jmin (block, di.getNumSamples() - pos);
+            juce::AudioBuffer<float> view (io.getArrayOfWritePointers(), 2, n);
+            for (int c = 0; c < 2; ++c) view.copyFrom (c, 0, di, juce::jmin (c, di.getNumChannels() - 1), pos, n);
+            proc.processBlock (view, midi);
+            for (int c = 0; c < 2; ++c) out.copyFrom (c, pos, view, c, 0, n);
+        }
+        proc.releaseResources();
+        return tonematch::measure (out, diRate);
+    };
+
+    const auto mine = render (nullptr);
+    if (mine.frames < 8) { res.error = "The preset is silent with this DI (check the DI file)"; return res; }
+    res.curve = tonematch::compute (ref, mine);
+    res.before = tonematch::distanceDb (ref, mine);
+    res.after = tonematch::distanceDb (ref, render (&res.curve));
+    res.ok = true;
+    return res;
 }
 
 const juce::StringArray& GuitarProcessor::cabImpulseParams()
@@ -701,6 +792,12 @@ void GuitarProcessor::stopReamp()
     std::shared_ptr<ReampSource> old;
     const juce::SpinLock::ScopedLockType sl (reampLock);
     old = std::move (reampSource);
+}
+
+juce::File GuitarProcessor::getReampFile() const
+{
+    const juce::SpinLock::ScopedLockType sl (reampLock);
+    return reampSource != nullptr ? reampSource->file : juce::File();
 }
 
 GuitarProcessor::ReampStatus GuitarProcessor::getReampStatus() const

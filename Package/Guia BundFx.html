@@ -64,8 +64,8 @@
   <h2 id="pacote">1. O que vem no pacote</h2>
   <p>O BundFx vem de dois jeitos — escolha um:</p>
   <ul>
-    <li><b><code>BundFx-0.8.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
-    <li><b><code>BundFx-0.8.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
+    <li><b><code>BundFx-0.9.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
+    <li><b><code>BundFx-0.9.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
   </ul>
 
   <h2 id="requisitos">2. O que você precisa</h2>
@@ -84,7 +84,7 @@
 
   <h2 id="abrir">3. Abrir pela primeira vez</h2>
   <ol>
-    <li>Com o instalador: rode <code>BundFx-0.8.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
+    <li>Com o instalador: rode <code>BundFx-0.9.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
     <li>Com o .zip: descompacte numa pasta sua (por exemplo <code>Documentos\BundFx app</code>), sem rodar de dentro do .zip, e dê dois cliques em <code>BundFx.exe</code>.</li>
     <li>O Windows pode mostrar <b>“O Windows protegeu o computador”</b>. Isso aparece com qualquer programa novo que não tem assinatura digital paga. Clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>. Só na primeira vez (vale para o instalador também).</li>
     <li>Se a BOSS ME-80 não estiver ligada, aparece um aviso. Escolha <b>Open audio settings</b> para configurar sua interface (próximo item).</li>
@@ -105,7 +105,7 @@
   <h2 id="tour">5. Tour pela tela</h2>
   <h3>A cadeia de sinal</h3>
   <ul>
-    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
+    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → Match → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
     <li><b>Delay 2, Mod 2 e EQ 2</b> são segundas cópias, com ajustes próprios. Exemplos: um <i>slapback</i> curto (Delay 2) junto com um delay longo; phaser + chorus; um EQ antes do Amp (aperta o grave do high gain, empurra o médio no solo) e outro no fim. Começam desligados, e com <b>Hide unused</b> só aparecem quando você liga.</li>
     <li><b>Mod</b> tem 10 modos: Chorus, Phaser, Tremolo, Flanger, Vibrato, <b>Rotary</b> (caixa giratória de órgão — Rate ~0,8 Hz = lento, ~6,5 Hz = rápido; troque o Rate por cena e ela acelera/freia como a de verdade), <b>Uni-Vibe</b> (o “vibe” pulsante dos anos 60), <b>Ensemble</b> (chorus de três vozes, largo), <b>Harmonic tremolo</b> (graves e agudos pulsando em oposição) e <b>Pattern tremolo</b> (picota o som em ritmo: escolha o padrão e use <b>Tap</b> no tempo da música). A dica embaixo dos knobs explica o que cada um faz em cada modo.</li>
     <li><b>Overdrive</b> (5 modelos): <i>Mid-hump</i> (o overdrive verde clássico, empurra os médios), <i>Transparent</i> (mantém o timbre da guitarra), <i>Blues</i> (aberto e suave), <i>Clean boost</i> (só volume, até +20 dB) e <i>Treble booster</i> (o booster de germânio dos anos 60; o Tone vira <b>Range</b>). Use na frente de um amp já crocante, ou empurrando a Distortion.</li>
@@ -142,6 +142,16 @@
   <h3>Capturas de amp reais (NAM)</h3>
   <p>No bloco <b>Amp</b>, <b>Load capture...</b> carrega uma captura <code>.nam</code> (Neural Amp Modeler) — o som de um amplificador de verdade, gravado e “aprendido” por uma rede neural. Há milhares grátis em <b>tone3000.com</b>. Guarde-as em <code>Documentos\BundFx\Captures</code> (subpastas viram submenus) e elas aparecem direto no menu. <b>Gain</b> é o quanto você empurra a entrada da captura, <b>Bass/Mid/Treble/Presence</b> ajustam depois, <b>Master</b> é o volume.</p>
   <div class="box tip">Capturas “full rig” já incluem o gabinete: nesse caso, desligue o bloco <b>Cab</b>. Capturas “amp only” (ou “DI”) pedem o gabinete ligado.</div>
+  <h3>Match: copiar o timbre de uma gravação</h3>
+  <p>O bloco <b>Match</b> (logo depois do Cab) aprende a diferença de timbre entre o seu preset e uma gravação de referência, e corrige com um EQ detalhado (cerca de 50 pontos, de 40 Hz a 16 kHz). Ele mexe só no timbre, não no volume.</p>
+  <ol>
+    <li>Separe a guitarra da música que você quer imitar — por exemplo no <b>Moises</b> (exporte só a faixa da guitarra). Quanto mais “sozinha” a guitarra, melhor. Guarde em <code>Documentos\BundFx\References</code> (WAV, MP3 ou FLAC).</li>
+    <li>Monte o preset mais parecido que conseguir (amp, ganho, gabinete): o Match acerta o EQ, não transforma um som limpo em distorcido.</li>
+    <li>Tenha um <b>DI</b> seu (guitarra limpa gravada pelo BundFx, com <b>Rec</b> + DI, ou um arquivo na pasta <code>DI</code>) tocando algo parecido com a referência — mesma região do braço, mesmo tipo de palhetada. Se o <b>Reamp</b> estiver tocando um DI, o Match usa esse.</li>
+    <li>No bloco Match, clique em <b>Match to reference...</b> → <b>Choose a reference and match...</b>. Em poucos segundos aparece a curva, o bloco liga sozinho e a dica mostra o quanto ficou mais perto (ex.: “difference 6.1 dB → 2.5 dB”).</li>
+  </ol>
+  <p><b>Amount</b> dosa a correção (100% = a curva inteira; a linha clara no gráfico mostra os 100%). <b>Level</b> ajusta o volume do bloco. A curva fica salva no preset (e vai junto no <b>Share → Export</b>); Amount e o liga/desliga podem mudar por cena. Mudou o amp ou o gabinete depois? Use <b>Match again</b>.</p>
+  <div class="box tip">Referências com outros instrumentos vazando (baixo, voz) puxam a curva para eles. Se o resultado ficar estranho, abaixe o Amount para 50–70% ou tente outro trecho da música.</div>
   <h3>Gabinete: IRs e sala 3D</h3>
   <p>No bloco <b>Cab</b>, <b>Load IR...</b> lista os IRs (arquivos <code>.wav</code> de resposta de gabinete) da pasta <code>Documentos\BundFx\IRs</code>, ou <b>Browse...</b> para pegar de outro lugar.</p>
   <p>À esquerda fica a <b>sala</b>: o alto-falante em 3D com os microfones. <b>Arraste o microfone</b> para os lados (centro do cone = mais brilho; borda = mais escuro) e para frente/trás (colado = mais grave, o “efeito de proximidade”). Escolha o tipo: <b>Dynamic</b> (o clássico), <b>Condenser</b> (mais aberto) ou <b>Ribbon</b> (mais macio). <b>Mic 2</b> liga um segundo microfone para misturar (nível no knob <b>Mic 2 level</b>). O knob <b>Room</b> acrescenta os microfones de ambiente, e o tamanho da sala (Small/Medium/Large) muda a reverberação natural. Duplo clique num mic volta à posição padrão.</p>
@@ -198,11 +208,12 @@
     <tr><td><code>midi-map.xml</code></td><td>os pedais/controles MIDI que você configurou.</td></tr>
     <tr><td><code>Captures</code></td><td>capturas de amp <code>.nam</code> (aparecem em Amp → Load capture).</td></tr>
     <tr><td><code>IRs</code></td><td>IRs de gabinete <code>.wav</code> (aparecem em Cab → Load IR).</td></tr>
-    <tr><td><code>DI</code></td><td>gravações de guitarra limpa para o Reamp.</td></tr>
+    <tr><td><code>DI</code></td><td>gravações de guitarra limpa para o Reamp e o Match.</td></tr>
+    <tr><td><code>References</code></td><td>gravações de referência (guitarra isolada) para o bloco Match.</td></tr>
   </table>
   <p>Para desinstalar: pelo instalador, em <b>Configurações → Aplicativos instalados → BundFx</b>; na versão .zip, apague a pasta do app. Nos dois casos, <code>Documentos\BundFx</code> fica — apague à mão se quiser.</p>
   <h3>Atualizações</h3>
-  <p>O botão com a versão (<b>v0.8.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
+  <p>O botão com a versão (<b>v0.9.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
 
   <h2 id="atalhos">11. Atalhos de teclado</h2>
   <table>

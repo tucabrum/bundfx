@@ -1750,7 +1750,7 @@ static int runPracticeTests (const juce::StringArray& args)
             detail << v.a << (r ? " > " : " <= ") << v.b << "  ";
         }
         check (ok, detail.trim());
-        check (UpdateChecker::currentVersion() == "0.8.0", "versao deste build: " + UpdateChecker::currentVersion()
+        check (UpdateChecker::currentVersion() == "0.9.0", "versao deste build: " + UpdateChecker::currentVersion()
                                                              + (UpdateChecker::isConfigured() ? ", repositorio " + UpdateChecker::repo() : ", repositorio ainda nao configurado"));
     }
 
@@ -1842,7 +1842,7 @@ static int runPracticeTests (const juce::StringArray& args)
         // ordem salva por uma versao antiga (sem os blocos novos): eles entram nos lugares padrao
         const auto order = GuitarProcessor::orderFromString ("pit,cmp,wah,od,drv,amp,cab,eq,mod,dly,rev");
         const auto txt = GuitarProcessor::orderToString (order);
-        check (txt == "pit,cmp,wah,od,drv,eq2,amp,cab,eq,mod,mod2,dly,dly2,rev",
+        check (txt == "pit,cmp,wah,od,drv,eq2,amp,cab,match,eq,mod,mod2,dly,dly2,rev",
                "Ordem de um preset antigo completada: " + txt);
     }
 
@@ -2328,6 +2328,167 @@ static int runPracticeTests (const juce::StringArray& args)
     return failures == 0 ? 0 : 4;
 }
 
+static int runMatchTests (const juce::StringArray& args)
+{
+    int failures = 0;
+    auto check = [&failures] (bool ok, const juce::String& what)
+    {
+        std::cout << "  " << (ok ? "ok    " : "FALHOU") << "  " << what << "\n";
+        if (! ok) ++failures;
+    };
+    std::cout << "\n== Match (timbre por referencia) ==\n";
+
+    // 1) o FIR de fase minima segue a curva
+    {
+        constexpr double sr = 48000.0;
+        tonematch::Curve c {};
+        for (int i = 0; i < tonematch::kPoints; ++i)
+        {
+            const double oct = std::log2 (tonematch::freqAt (i) / 1000.0);
+            c[(size_t) i] = (float) (8.0 * std::exp (-oct * oct * 2.0) - 5.0 * (tonematch::freqAt (i) > 4000.0 ? 1.0 : 0.0));
+        }
+        auto ir = tonematch::designFilter (c, 1.0f, sr);
+        constexpr int order = 15, n = 1 << order;
+        juce::dsp::FFT fft (order);
+        std::vector<float> buf ((size_t) n * 2, 0.0f);
+        for (int i = 0; i < ir.getNumSamples(); ++i) buf[(size_t) i] = ir.getSample (0, i);
+        fft.performFrequencyOnlyForwardTransform (buf.data());
+        double worst = 0, worstHz = 0;
+        for (double hz : { 100.0, 200.0, 500.0, 800.0, 1000.0, 1500.0, 2500.0, 3000.0, 6000.0, 8000.0 })
+        {
+            const double got = 20.0 * std::log10 (buf[(size_t) std::round (hz * n / sr)] + 1e-12);
+            const double err = std::abs (got - tonematch::curveAt (c, hz));
+            if (err > worst) { worst = err; worstHz = hz; }
+        }
+        int peak = 0;
+        for (int i = 1; i < ir.getNumSamples(); ++i) if (std::abs (ir.getSample (0, i)) > std::abs (ir.getSample (0, peak))) peak = i;
+        check (worst < 1.0, "o filtro segue a curva: erro maximo " + juce::String (worst, 2) + " dB (em " + juce::String (juce::roundToInt (worstHz)) + " Hz)");
+        check (peak < 48, "fase minima: energia no comeco do filtro (pico na amostra " + juce::String (peak) + ", sem latencia)");
+        auto flat = tonematch::designFilter ({}, 1.0f, sr);
+        double off = 0;
+        for (int i = 1; i < flat.getNumSamples(); ++i) off += std::abs (flat.getSample (0, i));
+        check (std::abs (flat.getSample (0, 0) - 1.0f) < 1e-3f && off < 1e-3, "curva vazia = filtro neutro");
+    }
+
+    const auto testDir = GuitarProcessor::getAppFolder().getChildFile ("DI de teste");
+    auto di = loadDi (testDir.getChildFile ("Boogiesnakes Gtr3 DI (trecho).wav"));
+    constexpr double sr = 44100.0;
+    if (di.getNumSamples() == 0)
+    {
+        GuitarSynth synth (sr);
+        di = synth.render (demoSong(), 12.0);
+        std::cout << "  (DI real nao encontrado: usando a guitarra sintetizada)\n";
+    }
+    auto presetXml = [] (const juce::String& name, std::function<void (GuitarProcessor&)> tweak = {})
+    {
+        GuitarProcessor proc;
+        PresetManager presets (proc);
+        presets.load (PresetManager::getFolder().getChildFile (name + PresetManager::extension));
+        if (tweak) tweak (proc);
+        return proc.createStateXml();
+    };
+    auto set = [] (GuitarProcessor& proc, const juce::String& id, float v)
+    { auto* prm = proc.apvts.getParameter (id); prm->setValueNotifyingHost (prm->convertTo0to1 (v)); };
+    auto render = [&] (const juce::XmlElement& state)
+    {
+        GuitarProcessor proc;
+        proc.restoreStateXml (state);
+        double secs = 0;
+        return runThrough (proc, di, sr, secs);
+    };
+    auto rmsDb = [] (const juce::AudioBuffer<float>& b) { return juce::Decibels::gainToDecibels (b.getRMSLevel (0, 0, b.getNumSamples()), -120.0f); };
+    const auto out = outFolder (args).getChildFile ("Match");
+    out.createDirectory();
+
+    // 2) referencia feita no proprio app (outro gabinete e EQ): o Match tem que chegar perto
+    {
+        auto mine = presetXml ("02 Classic Crunch");
+        auto refState = presetXml ("02 Classic Crunch", [&] (GuitarProcessor& p)
+        {
+            set (p, ids::cabModel, 0); set (p, ids::eqOn, 1); set (p, ids::eqLowMid, -6); set (p, ids::eqHighMid, 5); set (p, ids::eqHigh, -4);
+        });
+        const auto reference = render (*refState);
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto res = GuitarProcessor::computeToneMatch (*mine, di, sr, reference, sr);
+        const auto secs = (juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0;
+        check (res.ok && res.after < res.before * 0.45 && res.after < 1.6,
+               "referencia do proprio app (outro gabinete + EQ): diferenca " + juce::String (res.before, 1) + " dB -> " + juce::String (res.after, 1)
+               + " dB, analise em " + juce::String (secs, 1) + " s");
+
+        // o Match nao muda o volume, so o timbre; Amount 0 = desligado
+        GuitarProcessor proc;
+        proc.restoreStateXml (*mine);
+        double s = 0;
+        const auto offOut = runThrough (proc, di, sr, s);
+        proc.setMatchCurve (res.curve, "ref.wav|di.wav|1|1");
+        set (proc, ids::matchOn, 1);
+        const auto onOut = runThrough (proc, di, sr, s);
+        set (proc, ids::matchAmount, 0);
+        proc.updateCabImpulseNow();
+        const auto zeroOut = runThrough (proc, di, sr, s);
+        check (std::abs (rmsDb (onOut) - rmsDb (offOut)) < 1.5f, "volume quase igual com e sem Match (" + juce::String (rmsDb (offOut), 1) + " -> "
+                                                                   + juce::String (rmsDb (onOut), 1) + " dBFS)");
+        float diff = 0;
+        for (int i = 0; i < zeroOut.getNumSamples(); ++i) diff = juce::jmax (diff, std::abs (zeroOut.getSample (0, i) - offOut.getSample (0, i)));
+        check (juce::Decibels::gainToDecibels (diff, -200.0f) < -60.0f, "Amount 0% = som original (diferenca " + juce::String (juce::Decibels::gainToDecibels (diff, -200.0f), 0) + " dB)");
+    }
+
+    // 3) referencia real: o mesmo DI gravado num amp de verdade, com microfone
+    const auto realRef = testDir.getChildFile ("Boogiesnakes Gtr3 AMP REAL (referencia).wav");
+    if (realRef.existsAsFile())
+    {
+        juce::AudioBuffer<float> ref;
+        double refRate = 0;
+        juce::String error;
+        GuitarProcessor::readAudioFile (realRef, ref, refRate, error);
+        for (const auto* name : { "02 Classic Crunch", "01 Crystal Clean" })
+        {
+            auto mine = presetXml (name);
+            const auto res = GuitarProcessor::computeToneMatch (*mine, di, sr, ref, refRate);
+            check (res.ok && res.after < res.before * 0.6, juce::String (name) + " -> amp real: diferenca " + juce::String (res.before, 1) + " dB -> "
+                                                          + juce::String (res.after, 1) + " dB");
+            if (! res.ok) continue;
+            juce::StringArray pts;
+            for (double hz : { 80.0, 160.0, 315.0, 630.0, 1250.0, 2500.0, 5000.0, 10000.0 })
+                pts.add (juce::String (hz < 1000 ? juce::String ((int) hz) : juce::String (hz / 1000.0, 1) + "k") + " " + juce::String (tonematch::curveAt (res.curve, hz), 1));
+            std::cout << "          curva (dB): " << pts.joinIntoString ("  ") << "\n";
+            GuitarProcessor proc;
+            proc.restoreStateXml (*mine);
+            double s = 0;
+            writeWav (out.getChildFile (juce::String (name) + " - sem Match.wav"), runThrough (proc, di, sr, s), sr);
+            proc.setMatchCurve (res.curve, {});
+            set (proc, ids::matchOn, 1);
+            writeWav (out.getChildFile (juce::String (name) + " - com Match.wav"), runThrough (proc, di, sr, s), sr);
+        }
+    }
+
+    // 4) estado: a curva vai no preset, presets antigos ganham o bloco logo depois do gabinete
+    {
+        GuitarProcessor proc;
+        tonematch::Curve c {};
+        c[10] = 4.5f; c[30] = -7.25f;
+        proc.setMatchCurve (c, "C:/x/ref.wav|C:/x/di.wav|5.00|1.00");
+        auto xml = proc.createStateXml();
+        GuitarProcessor other;
+        other.restoreStateXml (*xml);
+        tonematch::Curve back {};
+        check (other.getMatchCurve (back) && back == c && other.getMatchInfo().startsWith ("C:/x/ref.wav"), "a curva e salva e volta com o preset");
+
+        auto old = presetXml ("01 Crystal Clean");
+        old->setAttribute (ids::chainOrderList.toString(), "pit,cmp,wah,od,drv,eq2,amp,cab,eq,mod,mod2,dly,dly2,rev");
+        old->removeAttribute (ids::matchCurve.toString());
+        other.restoreStateXml (*old);
+        const auto order = other.getOrder();
+        const auto at = [&order] (ModuleId m) { return (int) (std::find (order.begin(), order.end(), m) - order.begin()); };
+        check (! other.getMatchCurve (back) && at (ModuleId::match) == at (ModuleId::cab) + 1
+                   && other.apvts.getRawParameterValue (ids::matchOn)->load() < 0.5f,
+               "preset antigo: sem curva, Match desligado logo depois do Cab");
+    }
+
+    std::cout << (failures == 0 ? "Todos os testes do Match passaram.\n" : "Ha testes do Match falhando.\n");
+    return failures;
+}
+
 int main (int argc, char* argv[])
 {
     juce::SystemStats::setApplicationCrashHandler ([] (void*)
@@ -2346,7 +2507,8 @@ int main (int argc, char* argv[])
         const int r2 = runPracticeTests (args);
         const int r3 = runCaptureTests (args);
         const int r4 = runCabRoomTests (args);
-        return r != 0 ? r : (r2 != 0 ? r2 : (r3 != 0 ? r3 : r4));
+        const int r5 = runMatchTests (args);
+        return r != 0 ? r : (r2 != 0 ? r2 : (r3 != 0 ? r3 : (r4 != 0 ? r4 : r5)));
     }
     // --icon arquivo.png: icone do app (quadrado arredondado escuro com a marca), 512 px
     if (const int iconArg = args.indexOf ("--icon"); iconArg >= 0 && iconArg + 1 < args.size())
@@ -2399,6 +2561,8 @@ int main (int argc, char* argv[])
         return runCaptureTests (args);
     if (args.contains ("--test-cab"))
         return runCabRoomTests (args);
+    if (args.contains ("--test-match"))
+        return runMatchTests (args);
 
     constexpr double sr = 44100.0;  // taxa da ME-80
     juce::AudioBuffer<float> di;

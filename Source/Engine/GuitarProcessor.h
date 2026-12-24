@@ -16,6 +16,7 @@
 #include "../DSP/EqModule.h"
 #include "../DSP/PitchModule.h"
 #include "../DSP/WahModule.h"
+#include "../DSP/MatchModule.h"
 #include "Looper.h"
 #include "MidiMap.h"
 #include "PlayAlong.h"
@@ -71,6 +72,26 @@ public:
     MicSetup getMicSetup();
     juce::AudioBuffer<float> getCabImpulse() const { return cab.getCurrentImpulse(); }
 
+    /** Tone match: curva (e nomes da referencia/DI) guardada no estado do preset. */
+    void setMatchCurve (const tonematch::Curve&, const juce::String& info);
+    void clearMatchCurve();
+    bool getMatchCurve (tonematch::Curve&) const;
+    juce::String getMatchInfo() const { return apvts.state.getProperty (ids::matchInfo).toString(); }
+
+    struct ToneMatchResult
+    {
+        bool ok = false;
+        juce::String error;
+        tonematch::Curve curve {};
+        double before = 0, after = 0;   // distancia (dB RMS) para a referencia, sem e com o Match
+    };
+    /** Roda offline (pode ser numa thread de fundo): toca o DI pelo preset (Match desligado), compara
+        com a referencia e mede o resultado com o Match ligado. */
+    static ToneMatchResult computeToneMatch (const juce::XmlElement& presetState, const juce::AudioBuffer<float>& di, double diRate,
+                                             const juce::AudioBuffer<float>& reference, double referenceRate);
+    /** Le um arquivo de audio (WAV, MP3, FLAC...) inteiro, ate maxSeconds. */
+    static bool readAudioFile (const juce::File&, juce::AudioBuffer<float>& out, double& rate, juce::String& error, double maxSeconds = 600.0);
+
     /** Captura NAM do Amp (.nam): carrega em segundo plano e muda o canal para Capture. */
     void setAmpCapture (const juce::File&);
     juce::String getAmpCapturePath() const { return apvts.state.getProperty (ids::ampCapturePath).toString(); }
@@ -89,9 +110,11 @@ public:
     bool isReamping() const noexcept { return reampOn.load(); }
     struct ReampStatus { juce::String name, error; bool loading = false, active = false; double seconds = 0, position = 0; };
     ReampStatus getReampStatus() const;
+    juce::File getReampFile() const;
     /** Pastas onde o menu procura DIs: Documentos/BundFx/DI e "DI de teste". */
     static juce::Array<juce::File> findDiFiles();
     static juce::File getDiFolder() { return getAppFolder().getChildFile ("DI"); }
+    static juce::File getReferencesFolder() { return getAppFolder().getChildFile ("References"); }
     static juce::File getCapturesFolder() { return getAppFolder().getChildFile ("Captures"); }
     static juce::File getIrFolder() { return getAppFolder().getChildFile ("IRs"); }
     /** Cria Captures, IRs e DI dentro de Documentos/BundFx (com um LEIA-ME em cada). */
@@ -183,7 +206,8 @@ public:
 
 private:
     void parameterChanged (const juce::String& parameterID, float newValue) override;
-    void handleAsyncUpdate() override { refreshResources (false); }
+    void handleAsyncUpdate() override { if (! offline) refreshResources (false); }
+    bool offline = false;   // processador do tone match (thread de fundo): recursos so com updateCabImpulseNow
     void refreshResources (bool synchronous);
     static const juce::StringArray& cabImpulseParams();
     void syncCapture (bool synchronous);
@@ -219,6 +243,7 @@ private:
     std::atomic<float> *cmpSustain, *cmpAttack, *cmpBlend, *cmpLevel;
     std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix;
     std::atomic<float> *wahMode, *wahPos, *wahSens, *wahRate, *wahQ, *wahMix;
+    std::atomic<float> *matchAmount, *matchLevel;
     std::array<std::atomic<float>*, kNumModules> bypass {};
 
     NoiseGate gate;
@@ -233,6 +258,7 @@ private:
     EqModule eq, eq2;
     PitchModule pitch;
     WahModule wah;
+    MatchModule match;
 
     std::atomic<uint64_t> packedOrder;
     std::array<juce::SmoothedValue<float>, kNumModules> moduleMix;

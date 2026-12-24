@@ -559,7 +559,7 @@ private:
         {
             case ModuleId::pitch: return "Pitch";   case ModuleId::comp: return "Comp";    case ModuleId::wah: return "Wah";
             case ModuleId::od: return "Overdrive";  case ModuleId::drive: return "Distortion";  case ModuleId::mod: return "Mod";      case ModuleId::delay: return "Delay";
-            case ModuleId::reverb: return "Reverb"; default: break;
+            case ModuleId::reverb: return "Reverb"; case ModuleId::match: return "Match"; default: break;
         }
         return {};
     }
