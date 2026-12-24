@@ -9,7 +9,8 @@ namespace timbre
 // EQ depois do gabinete (molda o timbre final), Mod/Delay/Reverb como no loop de efeitos de um amp.
 // EQ 2 fica antes do Amp (molda como ele distorce), Mod 2 e Delay 2 logo depois dos originais.
 // Match logo depois do gabinete: corrige o timbre do amp+gabinete, antes do EQ final e dos efeitos.
-static const ChainOrder kDefaultOrder { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::od, ModuleId::drive, ModuleId::eq2,
+// Special depois do Wah e antes dos drives: o Slow Gear e o Defretter precisam das notas limpas.
+static const ChainOrder kDefaultOrder { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::special, ModuleId::od, ModuleId::drive, ModuleId::eq2,
                                         ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
                                         ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
 
@@ -50,15 +51,20 @@ GuitarProcessor::GuitarProcessor()
     }
 
     revType = p (ids::revType); revDecay = p (ids::revDecay); revPreDelay = p (ids::revPreDelay);
-    revSize = p (ids::revSize); revTone = p (ids::revTone); revMix = p (ids::revMix);
+    revSize = p (ids::revSize); revTone = p (ids::revTone); revMix = p (ids::revMix); revShimmer = p (ids::revShimmer);
 
 
     cmpSustain = p (ids::cmpSustain); cmpAttack = p (ids::cmpAttack); cmpBlend = p (ids::cmpBlend); cmpLevel = p (ids::cmpLevel);
     pitMode = p (ids::pitMode); pitEngine = p (ids::pitEngine); pitSemis = p (ids::pitSemis); pitCents = p (ids::pitCents);
-    pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
+    pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
+    pitKey = p (ids::pitKey); pitScale = p (ids::pitScale); pitInterval = p (ids::pitInterval);
     wahMode = p (ids::wahMode); wahPos = p (ids::wahPos); wahSens = p (ids::wahSens); wahRate = p (ids::wahRate);
     wahQ = p (ids::wahQ); wahMix = p (ids::wahMix);
     matchAmount = p (ids::matchAmount); matchLevel = p (ids::matchLevel);
+    spcMode = p (ids::spcMode); spcSens = p (ids::spcSens); spcRise = p (ids::spcRise); spcAttack = p (ids::spcAttack);
+    spcTone = p (ids::spcTone); spcGlide = p (ids::spcGlide); spcWow = p (ids::spcWow); spcFlutter = p (ids::spcFlutter);
+    spcAge = p (ids::spcAge); spcNoise = p (ids::spcNoise); spcMix = p (ids::spcMix); spcLevel = p (ids::spcLevel);
+    spcBody = p (ids::spcBody); spcBuzz = p (ids::spcBuzz);
 
     for (int m = 0; m < kNumModules; ++m)
         bypass[(size_t) m] = p (bypassParamId ((ModuleId) m));
@@ -110,6 +116,7 @@ void GuitarProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     eq2.prepare (sampleRate, maxBlock);
     pitch.prepare (sampleRate, maxBlock);
     wah.prepare (sampleRate, maxBlock);
+    special.prepare (sampleRate, maxBlock);
     match.prepare (sampleRate, maxBlock);
     reference.prepare (sampleRate);
     if (auto ref = reference.getSource(); ref != nullptr && std::abs (ref->rate - sampleRate) > 1.0)
@@ -177,12 +184,21 @@ void GuitarProcessor::pushParametersToModules()
         eqs[i]->setParameters (es);
     }
     reverb.setParameters ((int) revType->load(), revDecay->load(), revPreDelay->load(), revSize->load(),
-                          revTone->load(), revMix->load());
+                          revTone->load(), revMix->load(), revShimmer->load());
     comp.setParameters (cmpSustain->load(), cmpAttack->load(), cmpBlend->load(), cmpLevel->load());
     pitch.setParameters ((int) pitMode->load(), (int) pitEngine->load(), pitSemis->load(), pitCents->load(),
-                         pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
+                         pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
+    pitch.setHarmony ((int) pitKey->load(), pitScale->load() > 0.5f, (int) pitInterval->load());
     wah.setParameters ((int) wahMode->load(), wahPos->load(), wahSens->load(), wahRate->load(), wahQ->load(), wahMix->load());
     match.setLevel (matchLevel->load());
+    {
+        SpecialModule::Settings s;
+        s.mode = (int) spcMode->load(); s.sens = spcSens->load(); s.riseMs = spcRise->load(); s.attack = spcAttack->load();
+        s.tone = spcTone->load(); s.glide = spcGlide->load(); s.wow = spcWow->load(); s.flutter = spcFlutter->load();
+        s.age = spcAge->load(); s.noise = spcNoise->load(); s.mixPct = spcMix->load(); s.levelDb = spcLevel->load();
+        s.body = spcBody->load(); s.buzz = spcBuzz->load();
+        special.setParameters (s);
+    }
     inGainSm.setTargetValue (dbToGain (inGain->load()));
     outGainSm.setTargetValue (dbToGain (outLevel->load()));
 }
@@ -206,6 +222,7 @@ void GuitarProcessor::processModule (ModuleId m, juce::AudioBuffer<float>& b)
         case ModuleId::mod2:   mod2.process (b); break;
         case ModuleId::eq2:    eq2.process (b); break;
         case ModuleId::match:  match.process (b); break;
+        case ModuleId::special: special.process (b); break;
         default: break;
     }
 }
@@ -229,6 +246,7 @@ void GuitarProcessor::resetModule (ModuleId m)
         case ModuleId::mod2:   mod2.reset(); break;
         case ModuleId::eq2:    eq2.reset(); break;
         case ModuleId::match:  match.reset(); break;
+        case ModuleId::special: special.reset(); break;
         default: break;
     }
 }
@@ -1825,7 +1843,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 27;
+    constexpr int kFactoryVersion = 30;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -1872,6 +1890,19 @@ namespace
             { "47 Sultans of Swine", "sc:neck+middle;fingers, no pick" },
             { "48 Iron Pan", "hb:bridge" },              { "49 Cowboys from Shell", "hb:bridge" },
             { "50 Samba Pa Tea", "hb:neck" },            { "51 Plug In Gravy", "hb:bridge" },
+            { "52 All the Small Strings", "hb:bridge" },  { "53 Shelf Esteem", "hb:bridge" },
+            { "54 Misery Busyness", "hb:bridge" },        { "55 Sugar, We're Goin' Brown", "hb:bridge" },
+            { "56 Welcome to the Black Charade", "hb:bridge", { { "Intro", "hb:neck" }, { "Solo", "hb:neck" } } },
+            { "57 I Bet You Look Good on the Dance Flour", "sc:bridge" },
+            { "58 506", "any:neck", { { "Climax", "any:bridge" } } },
+            { "59 Frying Lightning", "any:neck" },         { "60 R U Wine", "any:bridge" },
+            { "61 Tranquility Bass Hotel", "sc:neck" },
+            { "62 Hungry Like the Golf", "hb:bridge" },   { "63 Everywear", "any:bridge;fingers, no pick" },
+            { "64 Every Bread You Bake", "any:neck" },    { "65 Pictures of Ewe", "sc:bridge" },
+            { "66 Purple Drain", "sc:bridge" },
+            { "67 Billie Choppy", "sc:neck" },            { "68 Ring of Pasta", "sc:neck" },
+            { "69 Tea Among Shrubs", "sc:neck+middle" },  { "70 Steven", "sc:neck" },
+            { "71 Plum", "sc:neck" },
         };
         return list;
     }
@@ -2382,6 +2413,218 @@ namespace
                 { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
                 { "eq_on", 1 }, { "eq_highmid", 2.0f },
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 27 },
+            // ---- v28: pop punk e as fases do Arctic Monkeys ----
+            // Pop punk californiano: humbucker unico na ponte, Marshall com boost, medio na frente.
+            { "52 All the Small Strings", {
+                { "out_level", -7.5f }, { "gate_thresh", -55.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, std, 28 },
+            // Punk dos anos 90: verso contido, refrao com tudo.
+            { "53 Shelf Esteem", {
+                { "out_level", -8.9f }, { "gate_thresh", -55.0f },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, std, 28,
+              { { "Verse", {} },
+                { "Chorus", { { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "out_level", -7.5f } } } } },
+            // Pop punk dos anos 2000: apertado e brilhante, boost na frente.
+            { "54 Misery Busyness", {
+                { "out_level", -8.2f }, { "gate_thresh", -52.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.5f }, { "od_tone", 6.5f }, { "od_level", 6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 90.0f }, { "eq_highmid", 1.5f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 28 },
+            // Les Paul num Mesa: grave cheio e medio um pouco cavado.
+            { "55 Sugar, We're Goin' Brown", {
+                { "out_level", -6.9f }, { "gate_thresh", -55.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 6.0f }, { "amp_mid", 5.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_mid", -1.5f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 28 },
+            // Emo de opera rock: intro limpa e solene, a marcha pesada e o solo com delay.
+            { "56 Welcome to the Black Charade", {
+                { "out_level", -7.5f }, { "gate_thresh", -80.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 6.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 0 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 30 }, { "dly_mix", 18 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.5f }, { "rev_mix", 25 } }, std, 28,
+              { { "Intro", {} },
+                { "March", { { "amp_channel", 2 }, { "amp_gain", 7.5f }, { "gate_thresh", -55.0f }, { "rev_decay", 1.6f },
+                             { "rev_mix", 12 }, { "out_level", -9.0f } } },
+                { "Solo", { { "amp_channel", 2 }, { "amp_gain", 8.0f }, { "gate_thresh", -55.0f }, { "rev_decay", 1.6f },
+                            { "rev_mix", 12 }, { "dly_on", 1 }, { "out_level", -6.6f } } } } },
+            // Arctic Monkeys 2006: Strat na ponte num Marshall pouco saturado, brilhante e seco.
+            { "57 I Bet You Look Good on the Dance Flour", {
+                { "out_level", -11.3f },
+                { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "amp_bass", 4.0f }, { "amp_mid", 6.0f }, { "amp_treble", 7.0f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 28 },
+            // Arctic Monkeys 2007: intro limpa com mola e o final explodindo no fuzz.
+            { "58 506", {
+                { "out_level", -6.8f },
+                { "drv_on", 0 }, { "drv_type", 3 }, { "drv_gain", 6.5f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.0f }, { "rev_mix", 22 } }, fuzzFirst, 28,
+              { { "Intro", {} },
+                { "Climax", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "rev_mix", 14 },
+                              { "out_level", -10.7f } } } } },
+            // Arctic Monkeys 2009 (fase do deserto): fuzz escuro, mola e um eco curto.
+            { "59 Frying Lightning", {
+                { "out_level", -12.5f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 6.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 6.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 35.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 300 }, { "dly_feedback", 20 }, { "dly_mix", 12 },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.0f }, { "rev_mix", 22 } }, fuzzFirst, 28 },
+            // Arctic Monkeys 2012: fuzz com oitava e o riff grande.
+            { "60 R U Wine", {
+                { "out_level", -10.3f }, { "gate_thresh", -52.0f },
+                { "drv_on", 1 }, { "drv_type", 6 }, { "drv_gain", 7.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 5.5f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, fuzzFirst, 28 },
+            // Arctic Monkeys 2018: limpo vintage e quente, tremolo leve e placa.
+            { "61 Tranquility Bass Hotel", {
+                { "out_level", -3.5f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.0f }, { "amp_treble", 5.0f },
+                { "amp_presence", 4.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 35.0f },
+                { "mod_on", 1 }, { "mod_mode", 2 }, { "mod_rate", 4.0f }, { "mod_depth", 3.0f }, { "mod_mix", 30 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.2f }, { "rev_mix", 22 } }, std, 28 },
+            // ---- v29: anos 80 e Men I Trust ----
+            // New wave: crunch brilhante e apertado, chorus e um eco curto.
+            { "62 Hungry Like the Golf", {
+                { "out_level", -7.4f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 9 }, { "amp_gain", 4.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 7.0f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.8f }, { "mod_depth", 4.0f }, { "mod_mix", 30 },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 380 }, { "dly_feedback", 20 }, { "dly_mix", 12 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.6f }, { "rev_mix", 14 } }, std, 29 },
+            // Limpo cristalino e comprimido, chorus e eco: o brilho dos anos 80 tocado com os dedos.
+            { "63 Everywear", {
+                { "out_level", -7.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 4.5f }, { "amp_mid", 5.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 9000.0f }, { "cab_micpos", 25.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 3.5f }, { "mod_mix", 35 },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 330 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.2f }, { "rev_mix", 20 } }, std, 29 },
+            // Arpejos limpos com chorus largo e eco: o trio de reggae branco virando pop.
+            { "64 Every Bread You Bake", {
+                { "out_level", -7.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 4.5f }, { "amp_mid", 5.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 9000.0f }, { "cab_micpos", 25.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.5f }, { "mod_depth", 5.0f }, { "mod_mix", 45 },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 310 }, { "dly_feedback", 25 }, { "dly_mix", 18 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 18 } }, std, 29 },
+            // Pos-punk melancolico: limpo fino, chorus fundo, eco longo e hall grande.
+            { "65 Pictures of Ewe", {
+                { "out_level", -6.3f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 4.5f }, { "amp_mid", 4.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 30.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.9f }, { "mod_depth", 6.0f }, { "mod_mix", 50 },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 450 }, { "dly_feedback", 35 }, { "dly_mix", 22 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.0f }, { "rev_mix", 28 } }, std, 29 },
+            // Arpejo limpo com chorus e o solo distorcido que vai ate o ceu.
+            { "66 Purple Drain", {
+                { "out_level", -4.5f },
+                { "drv_on", 0 }, { "drv_type", 0 }, { "drv_gain", 7.0f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.6f }, { "mod_depth", 4.0f }, { "mod_mix", 35 },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 450 }, { "dly_feedback", 25 }, { "dly_mix", 12 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.5f }, { "rev_mix", 22 } }, std, 29,
+              { { "Verse", {} },
+                { "Solo", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 6.0f }, { "mod_on", 0 }, { "dly_feedback", 35 },
+                            { "dly_mix", 22 }, { "out_level", -8.5f } } } } },
+            // Men I Trust: limpo quente e redondo, agudo fechado, compressor e chorus leve; no solo, um drive suave.
+            { "67 Billie Choppy", {
+                { "out_level", -4.4f },
+                { "od_on", 0 }, { "od_type", 2 }, { "od_drive", 3.0f }, { "od_tone", 4.5f }, { "od_level", 5.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 6.0f }, { "amp_treble", 4.5f },
+                { "amp_presence", 4.0f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 5500.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_high", -2.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 3.0f }, { "mod_mix", 30 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 29,
+              { { "Groove", {} },
+                { "Solo", { { "amp_channel", 4 }, { "amp_gain", 6.5f }, { "out_level", -4.4f } } } } },
+            // Limpo morno com vibrato lento e leve (a "fita" que desafina), eco e placa.
+            { "68 Ring of Pasta", {
+                { "out_level", -5.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.5f }, { "amp_treble", 4.5f },
+                { "amp_presence", 4.0f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 5500.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_high", -2.0f },
+                { "mod_on", 1 }, { "mod_mode", 4 }, { "mod_rate", 0.6f }, { "mod_depth", 2.0f }, { "mod_mix", 100 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 350 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 20 } }, std, 29 },
+            // Intro: nota sem ataque que chega deslizando (Defretter), afinacao ondulando (vibrato de fita) e eco
+            // com "wow". Swell: as notas sobem do silencio (Slow Gear). Groove: o limpo seco e funkeado.
+            { "69 Tea Among Shrubs", {
+                { "out_level", -5.8f },
+                { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 60 },
+                { "spc_on", 1 }, { "spc_mode", 1 }, { "spc_sens", 5.0f }, { "spc_attack", 6.0f }, { "spc_tone", 4.5f },
+                { "spc_glide", 4.0f }, { "spc_level", 0.5f },
+                { "amp_channel", 0 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 5.0f },
+                { "amp_presence", 4.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 6000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_high", -1.5f },
+                { "mod_on", 1 }, { "mod_mode", 4 }, { "mod_rate", 1.2f }, { "mod_depth", 4.5f }, { "mod_mix", 100 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 30 }, { "dly_mix", 18 }, { "dly_mod", 5.0f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 16 } }, std, 29,
+              { { "Intro", {} },
+                { "Swell", { { "spc_mode", 0 }, { "spc_rise", 450.0f }, { "spc_level", 0.0f }, { "dly_mix", 24 }, { "rev_mix", 22 } } },
+                { "Groove", { { "spc_on", 0 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 2.5f }, { "mod_mix", 20 }, { "dly_on", 0 },
+                              { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 10 } } } } },
+            // Limpo quente com ensemble, eco analogico e hall; no final, o solo bem distorcido (fuzz tipo Big Muff).
+            { "70 Steven", {
+                { "out_level", -4.2f },
+                { "drv_on", 0 }, { "drv_type", 3 }, { "drv_gain", 7.0f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.5f }, { "amp_treble", 4.5f },
+                { "amp_presence", 4.0f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 5500.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_high", -2.0f },
+                { "mod_on", 1 }, { "mod_mode", 7 }, { "mod_rate", 0.5f }, { "mod_depth", 4.0f }, { "mod_mix", 35 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 25 }, { "dly_mix", 12 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.4f }, { "rev_mix", 22 } }, fuzzFirst, 29,
+              { { "Verse", {} },
+                { "Solo", { { "drv_on", 1 }, { "drv_tone", 4.0f }, { "mod_mix", 20 }, { "dly_mix", 16 }, { "out_level", -5.0f } } } } },
+            // Sonhador: chorus fundo e lento, eco longo e muito reverb.
+            { "71 Plum", {
+                { "out_level", -4.0f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 5.5f }, { "amp_mid", 5.0f }, { "amp_treble", 4.5f },
+                { "amp_presence", 4.0f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 5500.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_high", -2.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.5f }, { "mod_depth", 6.0f }, { "mod_mix", 45 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 480 }, { "dly_feedback", 35 }, { "dly_mix", 22 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.5f }, { "rev_mix", 30 } }, std, 29 },
         };
     }
 }
@@ -2398,6 +2641,9 @@ juce::StringArray PresetManager::unknownFactoryParamIds() const
         };
         checkAll (fp.values);
         for (const auto& sc : fp.scenes) checkAll (sc.second);
+        // a cena 1 e o proprio preset: as outras cenas nascem dela, entao ajustes nela vazariam para todas
+        if (! fp.scenes.empty() && ! fp.scenes.front().second.empty())
+            bad.add (juce::String (fp.name) + ": scene 1 must be empty (put its settings in the preset itself)");
     }
     // captadores: preset e cena que existem, texto valido
     const auto all = factoryPresets();

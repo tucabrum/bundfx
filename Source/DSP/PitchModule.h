@@ -267,17 +267,108 @@ private:
 };
 
 //==============================================================================
+/** Detector de nota monofonico (YIN, Cheveigne & Kawahara) para o Harmonist.
+    Trabalha a metade da taxa (media de pares de amostras): janela de 512 = ~21 ms a 48 kHz,
+    de 80 Hz (E2) a ~1,2 kHz, analise a cada 256 amostras decimadas (~10 ms).
+    getMidi() devolve a nota (fracionaria) ou -1 quando nao ha nota clara (silencio ou acorde). */
+class PitchTracker
+{
+public:
+    void prepare (double sr)
+    {
+        rate = sr * 0.5;
+        ring.assign (2048, 0.0f);
+        diff.assign ((size_t) kW, 0.0f);
+        reset();
+    }
+
+    void reset() { std::fill (ring.begin(), ring.end(), 0.0f); pos = 0; half = 0.0f; odd = false; count = 0; midi = -1.0f; }
+
+    inline void push (float x) noexcept
+    {
+        if (! odd) { half = x; odd = true; return; }
+        odd = false;
+        ring[(size_t) pos] = 0.5f * (half + x);
+        pos = (pos + 1) & 2047;
+        if (++count >= 256) { count = 0; analyse(); }
+    }
+
+    float getMidi() const noexcept { return midi; }
+
+private:
+    static constexpr int kW = 512;
+
+    void analyse() noexcept
+    {
+        const int maxTau = std::min (kW - 2, (int) (rate / 78.0));
+        const int minTau = std::max (2, (int) (rate / 1300.0));
+        float frame[kW + kW];
+        const int start = pos - (kW + maxTau);
+        double energy = 0.0;
+        for (int j = 0; j < kW + maxTau; ++j)
+        {
+            frame[j] = ring[(size_t) ((start + j) & 2047)];
+            if (j < kW) energy += (double) frame[j] * frame[j];
+        }
+        if (energy / kW < 1.0e-6) { midi = -1.0f; return; }   // abaixo de -60 dBFS: sem nota
+
+        // diferenca normalizada pela media acumulada
+        double running = 0.0;
+        diff[0] = 1.0f;
+        int found = -1;
+        for (int tau = 1; tau <= maxTau; ++tau)
+        {
+            double d = 0.0;
+            for (int j = 0; j < kW; ++j) { const float e = frame[j] - frame[j + tau]; d += (double) e * e; }
+            running += d;
+            diff[(size_t) tau] = running > 0.0 ? (float) (d * tau / running) : 1.0f;
+            if (found < 0 && tau > minTau + 1 && diff[(size_t) tau - 1] < 0.15f && diff[(size_t) tau] > diff[(size_t) tau - 1])
+                found = tau - 1;
+        }
+        if (found < 0) { midi = -1.0f; return; }
+        // interpolacao parabolica do minimo
+        const float a = diff[(size_t) found - 1], b = diff[(size_t) found], c = diff[(size_t) found + 1];
+        const float den = a - 2.0f * b + c;
+        const float t = (float) found + (std::abs (den) > 1.0e-9f ? 0.5f * (a - c) / den : 0.0f);
+        midi = 69.0f + 12.0f * std::log2 ((float) rate / t / 440.0f);
+    }
+
+    double rate = 24000.0;
+    std::vector<float> ring, diff;
+    int pos = 0, count = 0;
+    float half = 0.0f, midi = -1.0f;
+    bool odd = false;
+};
+
+/** Harmonia diatonica: quantos semitons somar a nota para ficar 'steps' graus acima (ou abaixo)
+    na escala. Notas fora da escala usam o grau logo abaixo (o intervalo fica paralelo). */
+inline int diatonicShift (int midiNote, int key, bool minor, int steps) noexcept
+{
+    static constexpr int major[7] = { 0, 2, 4, 5, 7, 9, 11 }, minorScale[7] = { 0, 2, 3, 5, 7, 8, 10 };
+    const int* sc = minor ? minorScale : major;
+    const int pc = ((midiNote - key) % 12 + 12) % 12;
+    int deg = 0;
+    for (int k = 0; k < 7; ++k) if (sc[k] <= pc) deg = k;
+    const int t = deg + steps;
+    const int oct = t >= 0 ? t / 7 : -((-t + 6) / 7);
+    const int idx = t - 7 * oct;
+    return sc[idx] + 12 * oct - sc[deg];
+}
+
+//==============================================================================
 /** Bloco Pitch.
       Octave    - oitava abaixo e/ou acima somadas ao som original (estilo oitavador polifonico).
       Transpose - muda a afinacao em semitons (ex.: -1 = afinacao meio tom abaixo sem mexer na guitarra).
       Detune    - dobra o som com uma copia levemente desafinada para cada lado (estereo largo).
+      Harmonist - segunda voz que segue a escala (tom e escala escolhidos): uma terca acima vira terca
+                  maior ou menor conforme a nota, como dois guitarristas em harmonia. Monofonico.
     Engine: Low latency (no tempo, graos alinhados por correlacao, ~8-17 ms so no sinal processado) ou
     Quality (espectral, ~46 ms; nesse modo o som original tambem e atrasado para ficar alinhado).
     Nos testes com acordes graves o Low latency saiu mais limpo; o Quality fica como textura alternativa. */
 class PitchModule
 {
 public:
-    enum class Mode { octave = 0, transpose, detune };
+    enum class Mode { octave = 0, transpose, detune, harmonist };
     enum class Engine { lowLatency = 0, quality };
 
     void prepare (double sr, int /*maxBlock*/)
@@ -285,6 +376,7 @@ public:
         sampleRate = sr;
         for (auto& ch : grains) for (auto& g : ch) g.prepare (sr);
         for (auto& s : spectral) s.prepare (sr);
+        tracker.prepare (sr);
         dryDelay.assign ((size_t) juce::nextPowerOfTwo (spectral[0].getLatencySamples() + 1), 0.0f);
         dryDelayR.assign (dryDelay.size(), 0.0f);
         dryMask = (int) dryDelay.size() - 1;
@@ -296,6 +388,8 @@ public:
     {
         for (auto& ch : grains) for (auto& g : ch) g.reset();
         for (auto& s : spectral) s.reset();
+        tracker.reset();
+        harmSemis = 0.0f; harmTarget = 0.0f;
         std::fill (dryDelay.begin(), dryDelay.end(), 0.0f);
         std::fill (dryDelayR.begin(), dryDelayR.end(), 0.0f);
         dryPos = 0;
@@ -303,7 +397,7 @@ public:
 
     void setParameters (int newMode, int newEngine, float semis, float cents, float subPct, float upPct, float dryPct, float mixPct)
     {
-        const auto m = (Mode) juce::jlimit (0, 2, newMode);
+        const auto m = (Mode) juce::jlimit (0, 3, newMode);
         const auto e = (Engine) juce::jlimit (0, 1, newEngine);
         if (m != mode || e != engine) reset();  // estado antigo nao serve para o novo modo
         mode = m; engine = e;
@@ -315,10 +409,30 @@ public:
         mixSm.setTargetValue (mixPct / 100.0f);
     }
 
+    /** Tom (0 = C ... 11 = B), escala e intervalo do Harmonist (indice da lista de intervalos). */
+    void setHarmony (int key0to11, bool minorScale, int intervalIndex)
+    {
+        key = juce::jlimit (0, 11, key0to11);
+        minor = minorScale;
+        static constexpr int steps[] = { 2, 3, 4, 5, 7, -2, -3, -5 };
+        harmSteps = steps[juce::jlimit (0, 7, intervalIndex)];
+    }
+
+    static const juce::StringArray& intervalNames()
+    {
+        static const juce::StringArray n { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down" };
+        return n;
+    }
+
+    /** Ultima nota detectada (MIDI, -1 = nenhuma) e o desvio da harmonia em semitons, para testes. */
+    float getDetectedMidi() const noexcept { return tracker.getMidi(); }
+    float getHarmonySemis() const noexcept { return harmSemis; }
+
     /** Atraso que o bloco acrescenta ao som (ms), para mostrar na interface. */
     float getLatencyMs() const noexcept
     {
         if (mode == Mode::detune) return 0.0f;
+        if (mode == Mode::harmonist) return 0.5f * windowMs (1.26f);
         if (engine == Engine::quality) return 1000.0f * (float) spectral[0].getLatencySamples() / (float) sampleRate;
         return 0.5f * windowMs (mode == Mode::octave ? 0.5f : std::exp2 (semitones / 12.0f));
     }
@@ -334,12 +448,29 @@ public:
         const int chans = (mono || mode == Mode::detune) ? 1 : 2;
 
         const float transposeRatio = std::exp2 (semitones / 12.0f);
+        harmGlide = std::exp (-1.0f / (0.01f * (float) sampleRate));
         const float dRatio = std::exp2 (detuneCents / 1200.0f);
 
         for (int i = 0; i < n; ++i)
         {
             const float sub = subSm.getNextValue(), up = upSm.getNextValue();
             const float dry = drySm.getNextValue(), mix = mixSm.getNextValue();
+
+            if (mode == Mode::harmonist)
+            {
+                const float x = mono ? L[i] : 0.5f * (L[i] + R[i]);
+                tracker.push (x);
+                const float m = tracker.getMidi();
+                // segura a ultima harmonia sem nota clara (fim da nota, acordes): nao fica pulando
+                if (m > 0.0f) harmTarget = (float) diatonicShift ((int) std::lround (m), key, minor, harmSteps);
+                harmSemis = harmTarget + harmGlide * (harmSemis - harmTarget);   // desliza ~10 ms entre graus
+                const float wet = grains[0][0].process (x, std::exp2 (harmSemis / 12.0f), windowMs (1.26f));
+                // o som original fica inteiro; Mix = volume da segunda voz (100% = igual ao original)
+                const float g = 1.0f / std::sqrt (1.0f + mix * mix);
+                L[i] = ((mono ? x : L[i]) + mix * wet) * g;
+                if (R != nullptr) R[i] = ((mono ? x : R[i]) + mix * wet) * g;
+                continue;
+            }
 
             if (mode == Mode::detune)
             {
@@ -419,5 +550,10 @@ private:
     std::array<SpectralShifter, 2> spectral;              // [canal]
     std::vector<float> dryDelay, dryDelayR;
     int dryMask = 0, dryPos = 0;
+
+    PitchTracker tracker;
+    int key = 9, harmSteps = 2;
+    bool minor = true;
+    float harmSemis = 0.0f, harmTarget = 0.0f, harmGlide = 0.99f;
 };
 } // namespace timbre

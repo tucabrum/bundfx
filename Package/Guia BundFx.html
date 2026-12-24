@@ -64,8 +64,8 @@
   <h2 id="pacote">1. O que vem no pacote</h2>
   <p>O BundFx vem de dois jeitos — escolha um:</p>
   <ul>
-    <li><b><code>BundFx-0.11.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
-    <li><b><code>BundFx-0.11.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
+    <li><b><code>BundFx-0.13.0-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
+    <li><b><code>BundFx-0.13.0-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
   </ul>
 
   <h2 id="requisitos">2. O que você precisa</h2>
@@ -84,7 +84,7 @@
 
   <h2 id="abrir">3. Abrir pela primeira vez</h2>
   <ol>
-    <li>Com o instalador: rode <code>BundFx-0.11.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
+    <li>Com o instalador: rode <code>BundFx-0.13.0-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
     <li>Com o .zip: descompacte numa pasta sua (por exemplo <code>Documentos\BundFx app</code>), sem rodar de dentro do .zip, e dê dois cliques em <code>BundFx.exe</code>.</li>
     <li>O Windows pode mostrar <b>“O Windows protegeu o computador”</b>. Isso aparece com qualquer programa novo que não tem assinatura digital paga. Clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>. Só na primeira vez (vale para o instalador também).</li>
     <li>Se a BOSS ME-80 não estiver ligada, aparece um aviso. Escolha <b>Open audio settings</b> para configurar sua interface (próximo item).</li>
@@ -105,9 +105,12 @@
   <h2 id="tour">5. Tour pela tela</h2>
   <h3>A cadeia de sinal</h3>
   <ul>
-    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → Match → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
+    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Special → Overdrive → Distortion → EQ 2 → Amp → Cab → Match → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
     <li><b>Delay 2, Mod 2 e EQ 2</b> são segundas cópias, com ajustes próprios. Exemplos: um <i>slapback</i> curto (Delay 2) junto com um delay longo; phaser + chorus; um EQ antes do Amp (aperta o grave do high gain, empurra o médio no solo) e outro no fim. Começam desligados, e com <b>Hide unused</b> só aparecem quando você liga.</li>
     <li><b>Mod</b> tem 10 modos: Chorus, Phaser, Tremolo, Flanger, Vibrato, <b>Rotary</b> (caixa giratória de órgão — Rate ~0,8 Hz = lento, ~6,5 Hz = rápido; troque o Rate por cena e ela acelera/freia como a de verdade), <b>Uni-Vibe</b> (o “vibe” pulsante dos anos 60), <b>Ensemble</b> (chorus de três vozes, largo), <b>Harmonic tremolo</b> (graves e agudos pulsando em oposição) e <b>Pattern tremolo</b> (picota o som em ritmo: escolha o padrão e use <b>Tap</b> no tempo da música). A dica embaixo dos knobs explica o que cada um faz em cada modo.</li>
+    <li><b>Delay</b> tem 5 modos: Digital, Analog, Ping-Pong, <b>Tape</b> (eco de fita: as repetições oscilam — o knob Modulation é o wow e o flutter —, ficam mais estreitas e saturam a cada volta; Feedback alto dispara como numa fita de verdade) e <b>Reverse</b> (cada trecho de Time toca de trás para frente: o solo “ao contrário” psicodélico; comece com 400–800 ms, Feedback baixo e Mix 40–60%).</li>
+    <li><b>Reverb</b> tem 5 tipos: Room, Hall, Plate, Spring e <b>Shimmer</b> (um hall cuja cauda sobe uma oitava a cada volta, como um coral ou órgão atrás da guitarra; o knob <b>Shimmer</b> diz o quanto. Bom com Decay longo e Mix 30–50%).</li>
+    <li><b>Pitch</b> tem 4 modos: Octave, Transpose, Detune e <b>Harmonist</b> (uma segunda guitarra tocando em harmonia: escolha o tom (<b>Key</b>), a escala (<b>Major</b>/<b>Minor</b>) e o intervalo, e a terça acima vira maior ou menor conforme a nota, como dois guitarristas em dueto. Só notas soltas, não acordes. <b>Mix</b> = volume da segunda voz).</li>
     <li><b>Overdrive</b> (5 modelos): <i>Mid-hump</i> (o overdrive verde clássico, empurra os médios), <i>Transparent</i> (mantém o timbre da guitarra), <i>Blues</i> (aberto e suave), <i>Clean boost</i> (só volume, até +20 dB) e <i>Treble booster</i> (o booster de germânio dos anos 60; o Tone vira <b>Range</b>). Use na frente de um amp já crocante, ou empurrando a Distortion.</li>
     <li><b>Distortion</b> (8 modelos): <i>Classic</i>, <i>Metal</i>, <i>Fuzz</i>, <i>Big Muff</i> (sustain enorme), <i>Swedish chainsaw</i> (o pedal sueco do death metal, tudo no máximo), <i>Modern high-gain</i> (apertado, com EQ de 3 bandas no lugar do Tone), <i>Octave fuzz</i> (oitava acima: melhor no captador do braço, notas soltas acima da casa 12) e <i>Gated fuzz</i> (bateria morrendo; o <b>Starve</b> diz o quanto ela está fraca). Todos os modelos têm o volume compensado: subir o Gain muda o timbre, não estoura o volume.</li>
     <li>Presets antigos que usavam o bloco “Drive” abrem sozinhos no bloco certo (Overdrive → bloco Overdrive; Distortion e Fuzz → bloco Distortion), com o mesmo som.</li>
@@ -118,8 +121,8 @@
   </ul>
   <h3>Presets</h3>
   <ul>
-    <li>Vêm 51 timbres prontos (limpos, crunch, solo, fuzz, ambient, funk, blues, metal...) — incluindo o <b>14 First Amp (Teen)</b>, uma piada: o primeiro amplificador de um adolescente, com tudo no talo, médio zerado e EQ “sorriso”. Os presets 15 a 19 (Blues Breaker, Treble Boost Rock, Muff Sustain, Swedish Death, Modern Metal) mostram os pedais novos, o <b>20 Live Scenes</b> mostra as cenas, e o <b>21 Rotary Speaker</b> (cenas Slow/Fast) e o <b>22 Vibe Lead</b> mostram as modulações novas. O <b>23 Violin Lead</b> é o lead “de violino” texano dos anos 90 (fuzz → overdrive → Marshall, tom fechado, dois delays), com cenas Lead, Intro e Rhythm. Troque pela lista ou pelas setas <kbd>←</kbd> <kbd>→</kbd>.</li>
-    <li><b>24 a 51: timbres de guitarristas e músicas famosas.</b> Os nomes são siglas ou trocadilhos com a música (o “EVH”, a chuva de novembro, o “Basket”...) — o jogo é adivinhar. Cobrem rock clássico, blues texano, grunge, thrash, pós-punk de estádio, psicodelia, hard rock, indie, pop punk, britpop, garage rock, metal neoclássico, country, jazz, reggae, shoegaze, blues de Memphis, hard rock australiano, funk rock, doom, groove metal e rock latino. Quase todos têm cenas para a música inteira (ex.: <i>Verse</i>, <i>Chorus</i>, <i>Solo</i>; ou <i>Riff</i>, <i>Clean intro</i>, <i>Solo</i>).</li>
+    <li>Vêm 71 timbres prontos (limpos, crunch, solo, fuzz, ambient, funk, blues, metal...) — incluindo o <b>14 First Amp (Teen)</b>, uma piada: o primeiro amplificador de um adolescente, com tudo no talo, médio zerado e EQ “sorriso”. Os presets 15 a 19 (Blues Breaker, Treble Boost Rock, Muff Sustain, Swedish Death, Modern Metal) mostram os pedais novos, o <b>20 Live Scenes</b> mostra as cenas, e o <b>21 Rotary Speaker</b> (cenas Slow/Fast) e o <b>22 Vibe Lead</b> mostram as modulações novas. O <b>23 Violin Lead</b> é o lead “de violino” texano dos anos 90 (fuzz → overdrive → Marshall, tom fechado, dois delays), com cenas Lead, Intro e Rhythm. Troque pela lista ou pelas setas <kbd>←</kbd> <kbd>→</kbd>.</li>
+    <li><b>24 a 71: timbres de guitarristas e músicas famosas.</b> Os nomes são siglas ou trocadilhos com a música (o “EVH”, a chuva de novembro, o “Basket”...) — o jogo é adivinhar. Cobrem rock clássico, blues texano, grunge, thrash, pós-punk de estádio, psicodelia, hard rock, indie, pop punk, britpop, garage rock, metal neoclássico, country, jazz, reggae, shoegaze, blues de Memphis, hard rock australiano, funk rock, doom, groove metal, rock latino, pop punk as fases do Arctic Monkeys (de 2006 a 2018), um pacote dos anos 80 (62 a 66) e um do Men I Trust (67 a 71). Quase todos têm cenas para a música inteira (ex.: <i>Verse</i>, <i>Chorus</i>, <i>Solo</i>; ou <i>Riff</i>, <i>Clean intro</i>, <i>Solo</i>).</li>
     <li>Esses timbres soam mais fiéis com o captador certo: humbucker na ponte para os riffs pesados, humbucker do braço para os solos “de Les Paul”, single coil da ponte para o country e o reggae, single coil do braço para os blues e baladas dos anos 60. Vale testar as posições da sua guitarra.</li>
     <li><b>Captador recomendado:</b> o iconezinho cinza ao lado do nome do preset diz com qual captador ele soa melhor — uma barra é single coil, duas barras é humbucker, barra larga é P90, contorno vazio é “tanto faz o tipo”; dos três pontinhos (braço em cima, ponte embaixo), os acesos são a posição. Passe o mouse para ler (ex.: “Best with: bridge humbucker”). Pode mudar por cena: no <b>20 Live Scenes</b>, a cena Solo pede o braço. Clique no ícone (ou no espaço dele, nos presets sem recomendação) para escolher o captador do preset ou só da cena atual; salve o preset para guardar — vai junto no <b>Share → Export</b>. No modo palco aparece maior, com o nome embaixo do preset.</li>
     <li><b>Minha guitarra:</b> no menu do ícone, <b>My guitar</b> escolhe o tipo da sua guitarra (Strat, HSS, HSH, Les Paul/SG, Tele ou P90). Aí o ícone e o palco mostram a <i>posição da chave na sua guitarra</i> que mais se aproxima do que o preset pede — por exemplo, numa Strat, um preset feito para humbucker na ponte mostra “position 1, bridge single coil” e avisa que vai soar mais brilhante e magro (um pouco mais de ganho ajuda).</li>
@@ -143,6 +146,35 @@
     <li>Ficam iguais em todas as cenas: a ordem dos blocos, o IR do gabinete, a captura NAM e o ganho/canal de entrada.</li>
   </ul>
   <div class="box tip"><b>Para solos:</b> crie uma cena “Solo” com o Overdrive ligado (Mid-hump com Drive baixo e Level alto, ou Clean boost), o delay ligado e o <b>Output</b> 2 a 3 dB mais alto. Um pisão e pronto, sem corte.</div>
+  <h3>Modelos de amp</h3>
+  <p>A lista no topo do bloco <b>Amp</b> tem 13 amplificadores, agrupados em Clean, Crunch e High gain (mais o <b>Capture</b>, abaixo). Cada um tem o próprio circuito: estágios de ganho, o <i>tone stack</i> (o EQ passivo do amp, então Bass/Mid/Treble agem e interagem como no original), válvulas de potência e sag. Todos saem no mesmo volume; a dica embaixo dos knobs descreve o modelo escolhido.</p>
+  <table>
+    <tr><th>Modelo</th><th>Inspirado em</th><th>Bom para</th></tr>
+    <tr><td><b>Clean</b> / <b>Crunch</b> / <b>Lead</b></td><td>os canais originais do BundFx</td><td>uso geral (os presets antigos continuam soando igual)</td></tr>
+    <tr><td><b>US Clean</b></td><td>o clean americano dos anos 60</td><td>clean cristalino com médios cavados, country, funk, base para pedais</td></tr>
+    <tr><td><b>Jazz Solid</b></td><td>o clean transistorizado dos anos 80</td><td>clean seco e uniforme, jazz, chorus</td></tr>
+    <tr><td><b>Tweed</b></td><td>os combos americanos dos anos 50</td><td>drive solto e sensível à palhetada; sem master, o Gain também empurra as válvulas de potência</td></tr>
+    <tr><td><b>Top Boost</b></td><td>o combo inglês classe A</td><td>brilho e “chime”, quebra cedo; pop inglês dos anos 60, Brian May, The Edge</td></tr>
+    <tr><td><b>Plexi</b></td><td>o cabeçote inglês de 100 W do fim dos anos 60</td><td>rock clássico; limpa ao baixar o volume da guitarra</td></tr>
+    <tr><td><b>Smooth OD</b></td><td>os amps overdrive boutique</td><td>solo cantado, blues e fusion</td></tr>
+    <tr><td><b>Brit 800</b></td><td>o cabeçote inglês com master dos anos 80</td><td>hard rock, médios agressivos</td></tr>
+    <tr><td><b>Fat Brit</b></td><td>os amps ingleses de médios gordos</td><td>stoner, doom, fuzz</td></tr>
+    <tr><td><b>Mark Lead</b></td><td>o lead californiano em cascata</td><td>solos cantados e focados nos médios, thrash, prog</td></tr>
+    <tr><td><b>Modern Hi-Gain</b></td><td>o high gain retificado dos anos 90</td><td>metal moderno, afinações baixas</td></tr>
+  </table>
+  <div class="box tip">Nos modelos inspirados em amps valvulados, os knobs em 5 nem sempre são “planos”: no US Clean, por exemplo, o meio já vem cavado, como no original. Comece com tudo em 5 e mexa a partir daí.</div>
+  <h3>Special: swell, fretless, fita, violão, cítara e freeze</h3>
+  <p>O bloco <b>Special</b> (logo depois do Wah, antes dos drives) mexe no jeito de cada nota. Escolha o modo no topo do bloco:</p>
+  <table>
+    <tr><th>Modo</th><th>O que faz</th><th>Knobs</th></tr>
+    <tr><td><b>Slow Gear</b></td><td>Cada nota nova começa calada e sobe sozinha: som de violino, sem o ataque da palheta. Ótimo para timbres ambient e “volume swells” sem mexer no volume da guitarra.</td><td><b>Rise</b> = tempo da subida; <b>Sens</b> = quão suave uma palhetada ainda conta como nota nova (suba se tocar leve)</td></tr>
+    <tr><td><b>Defretter</b></td><td>Guitarra fretless: ataque macio, um “uáá” que abre depois de cada nota e a nota chegando um pouco de baixo, como um dedo deslizando sem traste.</td><td><b>Attack</b> = maciez do ataque; <b>Tone</b> = quanto “uáá”; <b>Glide</b> = de quão baixo a nota chega (0 = desliga); <b>Sens</b></td></tr>
+    <tr><td><b>Lo-fi / Tape</b></td><td>Fita gasta: a afinação oscila devagar (wow) e rápido (flutter), o som fica mais estreito e saturado, com chiado opcional. O “som de fita” do indie e do lo-fi.</td><td><b>Wow</b>, <b>Flutter</b>, <b>Age</b> = idade da fita, <b>Noise</b> = chiado, <b>Mix</b> (abaixo de 100% mistura o som limpo, como um chorus)</td></tr>
+    <tr><td><b>Acoustic</b></td><td>A guitarra elétrica soando como violão: corpo nos graves, médios cavados e o brilho de captador piezo, com um pouco da “caixa” de madeira.</td><td><b>Body</b> = corpo e graves; <b>Tone</b> = brilho; <b>Mix</b></td></tr>
+    <tr><td><b>Sitar</b></td><td>O zumbido da ponte de uma cítara acompanhando cada nota (o “sitar elétrico” dos anos 60).</td><td><b>Buzz</b> = quanto zumbido; <b>Tone</b> = onde ele soa (mais grave ou mais agudo); <b>Sens</b>; <b>Mix</b></td></tr>
+    <tr><td><b>Freeze</b></td><td>Congela a nota: cada nota nova fica soando para sempre, por baixo do que você toca (um “pad” feito da sua guitarra). Desligue o bloco para parar.</td><td><b>Rise</b> = tempo de troca de uma nota congelada para a próxima; <b>Mix</b> = volume do pad; <b>Sens</b></td></tr>
+  </table>
+  <div class="box tip">Slow Gear e Defretter precisam de notas limpas: deixe o Special antes do Overdrive/Distortion (o lugar padrão). O mesmo vale para Sitar e Freeze. Acoustic soa melhor com o captador do braço e amp limpo. O Lo-fi / Tape pode ir em qualquer lugar; depois do Cab ele “grava” o som inteiro na fita.</div>
   <h3>Capturas de amp reais (NAM)</h3>
   <p>No bloco <b>Amp</b>, <b>Load capture...</b> carrega uma captura <code>.nam</code> (Neural Amp Modeler) — o som de um amplificador de verdade, gravado e “aprendido” por uma rede neural. Há milhares grátis em <b>tone3000.com</b>. Guarde-as em <code>Documentos\BundFx\Captures</code> (subpastas viram submenus) e elas aparecem direto no menu. <b>Gain</b> é o quanto você empurra a entrada da captura, <b>Bass/Mid/Treble/Presence</b> ajustam depois, <b>Master</b> é o volume.</p>
   <div class="box tip">Capturas “full rig” já incluem o gabinete: nesse caso, desligue o bloco <b>Cab</b>. Capturas “amp only” (ou “DI”) pedem o gabinete ligado.</div>
@@ -224,7 +256,7 @@
   </table>
   <p>Para desinstalar: pelo instalador, em <b>Configurações → Aplicativos instalados → BundFx</b>; na versão .zip, apague a pasta do app. Nos dois casos, <code>Documentos\BundFx</code> fica — apague à mão se quiser.</p>
   <h3>Atualizações</h3>
-  <p>O botão com a versão (<b>v0.11.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
+  <p>O botão com a versão (<b>v0.13.0</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
 
   <h2 id="atalhos">11. Atalhos de teclado</h2>
   <table>

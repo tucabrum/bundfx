@@ -6,13 +6,15 @@
 
 namespace timbre
 {
-/** Delay estereo com tres modos:
-    Digital (limpo), Analogico (repeticoes escurecem e saturam, com modulacao estilo BBD)
-    e Ping-Pong (repeticoes alternam entre L e R). Interpolacao Hermite e tempo suavizado. */
+/** Delay estereo com cinco modos:
+    Digital (limpo), Analogico (repeticoes escurecem e saturam, com modulacao estilo BBD),
+    Ping-Pong (repeticoes alternam entre L e R), Tape (eco de fita: wow e flutter irregulares,
+    banda estreita e saturacao que cresce a cada volta) e Reverse (cada trecho de Time toca de tras
+    para frente, com duas cabecas cruzando em sen^2). Interpolacao Hermite e tempo suavizado. */
 class DelayModule
 {
 public:
-    enum class Mode { digital = 0, analog, pingPong };
+    enum class Mode { digital = 0, analog, pingPong, tape, reverse };
 
     void prepare (double newSampleRate, int /*maxBlockSize*/)
     {
@@ -34,12 +36,14 @@ public:
         for (auto& b : lines) std::fill (b.begin(), b.end(), 0.0f);
         writePos = 0;
         lfoPhase = 0.0f;
+        tapePh = { 0.0f, 1.3f, 2.1f, 0.7f };
+        revPhase = 0.0;
         fbLp.reset(); fbLp2.reset(); fbHp.reset();
     }
 
     void setParameters (int newMode, float timeMs, float feedbackPct, float mixPct, float tone0to10, float mod0to10)
     {
-        const auto m = (Mode) juce::jlimit (0, 2, newMode);
+        const auto m = (Mode) juce::jlimit (0, 4, newMode);
         if (m != mode) { mode = m; updateFilters(); }
         timeMsTarget = timeMs;
         timeSmoothed.setTargetValue (targetTimeSamples());
@@ -60,6 +64,13 @@ public:
         const float lfoInc = 2.0f * kPi * (mode == Mode::analog ? 0.55f : 0.35f) / (float) sampleRate;
         const float depthSamples = modDepth * (mode == Mode::analog ? 0.0025f : 0.0012f) * (float) sampleRate;
 
+        if (mode == Mode::reverse) { processReverse (L, R, numSamples); return; }
+
+        // fita: wow (0,6 e 1,03 Hz) e flutter (6,5 e 9,7 Hz), a mesma fita nos dois lados
+        const float tapeInc[4] = { 0.6f, 1.03f, 6.5f, 9.7f };
+        const float wowDepth = modDepth * 0.0035f * (float) sampleRate;
+        const float flutDepth = modDepth * 0.00012f * (float) sampleRate;
+
         for (int i = 0; i < numSamples; ++i)
         {
             const float baseDelay = timeSmoothed.getNextValue();
@@ -68,8 +79,21 @@ public:
 
             lfoPhase += lfoInc;
             if (lfoPhase > 2.0f * kPi) lfoPhase -= 2.0f * kPi;
-            const float modL = depthSamples * std::sin (lfoPhase);
-            const float modR = depthSamples * std::sin (lfoPhase + 1.7f);
+            float modL = depthSamples * std::sin (lfoPhase);
+            float modR = depthSamples * std::sin (lfoPhase + 1.7f);
+            if (mode == Mode::tape)
+            {
+                for (int k = 0; k < 4; ++k)
+                {
+                    tapePh[(size_t) k] += 2.0f * kPi * tapeInc[k] / (float) sampleRate;
+                    if (tapePh[(size_t) k] > 2.0f * kPi) tapePh[(size_t) k] -= 2.0f * kPi;
+                }
+                const float w = 0.7f * std::sin (tapePh[0]) + 0.3f * std::sin (tapePh[1]);
+                const float f = 0.6f * std::sin (tapePh[2]) + 0.4f * std::sin (tapePh[3]);
+                // sempre positivo (a cabeca nao passa da escrita): desloca pelo pico
+                modL = wowDepth * (1.0f + w) + flutDepth * (1.0f + f);
+                modR = modL + 0.03f * wowDepth * std::sin (tapePh[1] + 0.9f);
+            }
 
             const float inL = L[i];
             const float inR = stereo ? R[i] : inL;
@@ -130,17 +154,60 @@ private:
             x = fbLp2.process (x, ch);
             x = std::tanh (x * 1.2f) / 1.2f; // saturacao do BBD
         }
+        else if (mode == Mode::tape)
+        {
+            x = fbLp2.process (x, ch);
+            x = std::tanh (x * 1.8f) / 1.8f; // fita saturando a cada volta
+        }
         return x;
+    }
+
+    /** Reverse: duas cabecas andam para tras a partir da escrita (o atraso cresce 2 amostras por amostra),
+        cada uma toca o ultimo trecho de Time de tras para frente; sen^2 cruza uma na outra (soma = 1). */
+    void processReverse (float* L, float* R, int numSamples)
+    {
+        const bool stereo = R != nullptr;
+        const float maxT = 0.5f * (float) (bufferSize - 16);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float T = std::min (timeSmoothed.getNextValue(), maxT);
+            const float fb = fbSmoothed.getNextValue();
+            const float mix = mixSmoothed.getNextValue();
+
+            revPhase += 1.0 / (double) T;
+            if (revPhase >= 1.0) revPhase -= 1.0;
+            const float p1 = (float) revPhase, p2 = (float) (revPhase >= 0.5 ? revPhase - 0.5 : revPhase + 0.5);
+            const float s = std::sin (kPi * p1), g1 = s * s, g2 = 1.0f - g1;
+            const float d1 = 3.0f + 2.0f * p1 * T, d2 = 3.0f + 2.0f * p2 * T;
+
+            const float inL = L[i];
+            const float inR = stereo ? R[i] : inL;
+            const float wetL = g1 * read (0, d1) + g2 * read (0, d2);
+            const float wetR = g1 * read (1, d1) + g2 * read (1, d2);
+            write (0, inL + shapeFeedback (wetL, 0) * fb);
+            write (1, inR + shapeFeedback (wetR, 1) * fb);
+            writePos = (writePos + 1) & mask;
+
+            L[i] = inL + wetL * mix;
+            if (stereo) R[i] = inR + wetR * mix;
+        }
     }
 
     void updateFilters()
     {
         if (sampleRate <= 0) return;
         using T = Biquad::Type;
+        fbHp.set (T::highPass, sampleRate, mode == Mode::tape ? 160.0f : 90.0f, 0.7f);
         if (mode == Mode::analog)
         {
             fbLp.set (T::lowPass, sampleRate, expMap (tone, 1200.0f, 6000.0f), 0.6f);
             fbLp2.set (T::lowPass, sampleRate, expMap (tone, 2000.0f, 9000.0f), 0.7f);
+        }
+        else if (mode == Mode::tape)
+        {
+            // fita gasta: banda estreita, com um leve "bump" de cabeca nos graves-medios
+            fbLp.set (T::lowPass, sampleRate, expMap (tone, 1800.0f, 7000.0f), 0.8f);
+            fbLp2.set (T::peak, sampleRate, 300.0f, 0.8f, 1.0f);
         }
         else
         {
@@ -153,6 +220,8 @@ private:
     int bufferSize = 1, mask = 0, writePos = 0;
     std::array<std::vector<float>, 2> lines;
     float timeMsTarget = 380.0f, tone = 0.6f, modDepth = 0.2f, lfoPhase = 0.0f;
+    std::array<float, 4> tapePh { 0.0f, 1.3f, 2.1f, 0.7f };
+    double revPhase = 0.0;
     juce::SmoothedValue<float> timeSmoothed { 1000.0f }, mixSmoothed { 0.25f }, fbSmoothed { 0.35f };
     Biquad fbLp, fbLp2, fbHp;
 };
