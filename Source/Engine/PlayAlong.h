@@ -282,7 +282,12 @@ public:
     std::shared_ptr<Track> getTrack() const { const juce::SpinLock::ScopedLockType sl (lock); return track; }
     void clear() { setTrack ({}); }
 
-    void setPlaying (bool p) { playing = p && getTrack() != nullptr; }
+    void setPlaying (bool p)
+    {
+        const bool start = p && ! playing.load() && getTrack() != nullptr;
+        if (start && countInMode.load() > 0) countInRequest = true;
+        playing = p && getTrack() != nullptr;
+    }
     bool isPlaying() const { return playing.load(); }
     void setSpeed (float s) { speed = juce::jlimit (0.5f, 1.25f, s); }
     float getSpeed() const { return speed.load(); }
@@ -302,7 +307,17 @@ public:
     void seek (double seconds) { seekRequest = juce::jmax (0.0, seconds); }
     double getPositionSeconds() const { return position.load(); }
     double getLengthSeconds() const { auto t = getTrack(); return t != nullptr ? t->audio.getNumSamples() / t->sampleRate : 0.0; }
-    void setLoop (double a, double b) { loopA = a; loopB = b; }
+    void setLoop (double a, double b) { loopA = a; loopB = b; loopPasses = 0; }
+
+    /** Contagem antes de tocar: um compasso (4 tempos) de clique no andamento da musica, ja com a
+        velocidade (75 BPM se o andamento nao foi detectado), para dar tempo de por a mao na guitarra.
+        0 = sem contagem, 1 = ao dar Play, 2 = tambem antes de cada volta do loop. */
+    void setCountIn (int mode) { countInMode = juce::jlimit (0, 2, mode); }
+    int getCountIn() const { return countInMode.load(); }
+    /** 1..4 durante a contagem, 0 fora dela. */
+    int getCountInBeat() const { return countInBeat.load(); }
+    /** Voltas completas do loop desde o ultimo setLoop (o treino de velocidade usa). */
+    int getLoopPasses() const { return loopPasses.load(); }
     double getLoopA() const { return loopA.load(); }
     double getLoopB() const { return loopB.load(); }
 
@@ -345,12 +360,22 @@ public:
         const auto& audio = track->audio;
         const int total = audio.getNumSamples();
 
-        if (const double s = seekRequest.exchange (-1.0); s >= 0.0) resetPosition (s * track->sampleRate);
+        if (const double s = seekRequest.exchange (-1.0); s >= 0.0) { countInResume = pendingCountInAt = -1.0; cancelCountIn(); resetPosition (s * track->sampleRate); }
 
         const bool on = playing.load();
         pitchRatio = std::pow (2.0, (double) pitchSemis.load() / 12.0);
+        if (on && countInRequest.exchange (false)) startCountIn (-1.0);
         for (int i = 0; i < n; ++i)
         {
+            if (countInLeft > 0)
+            {
+                if (! on) { cancelCountIn(); continue; }   // pausou no meio da contagem
+                const float c = clickSample();
+                outL[i] += c;
+                if (outR != nullptr) outR[i] += c;
+                if (--countInLeft == 0) cancelCountIn();
+                continue;
+            }
             gain += ((on ? gainTarget.load() : 0.0f) - gain) * 0.002f;
             if (gain < 1.0e-4f && ! on) { continue; }
 
@@ -377,6 +402,36 @@ public:
     }
 
 private:
+    /** Comeca a contagem; resumeAt >= 0: depois dela a musica volta desse ponto (em amostras). */
+    void startCountIn (double resumeAt)
+    {
+        const float bpm = trackBpm.load() > 0.0f ? trackBpm.load() * speed.load() : 75.0f;
+        countInBeatLen = juce::jmax (1, (int) std::lround (60.0 / juce::jlimit (30.0, 300.0, (double) bpm) * sampleRate));
+        countInLeft = 4 * countInBeatLen;
+        countInPos = 0;
+        countInResume = resumeAt;
+        countInBeat = 1;
+    }
+
+    void cancelCountIn()
+    {
+        countInLeft = 0;
+        countInBeat = 0;
+        if (countInResume >= 0.0) { resetPosition (countInResume); countInResume = -1.0; }
+    }
+
+    /** Clique da contagem: 1o tempo mais agudo; ~40 ms, no volume da musica. */
+    float clickSample()
+    {
+        const int beat = countInPos / countInBeatLen, t = countInPos % countInBeatLen;
+        ++countInPos;
+        countInBeat = juce::jmin (4, beat + 1);
+        const double secs = t / sampleRate;
+        if (secs > 0.04) return 0.0f;
+        const double f = beat == 0 ? 1600.0 : 1100.0;
+        return (float) (0.5 * gainTarget.load() * std::exp (-secs / 0.008) * std::sin (2.0 * juce::MathConstants<double>::pi * f * secs));
+    }
+
     void resetPosition (double samplePos)
     {
         srcPos = samplePos;
@@ -397,6 +452,16 @@ private:
     void makeGrain (const Track& t, int total)
     {
         const auto& audio = t.audio;
+        if (pendingCountInAt >= 0.0)
+        {
+            // o fim do loop ja saiu (com a queda suave do ultimo grao): agora a contagem; depois, do ponto A
+            startCountIn (pendingCountInAt);
+            pendingCountInAt = -1.0;
+            std::fill (acc.begin(), acc.end(), 0.0f);
+            std::fill (accR.begin(), accR.end(), 0.0f);
+            outPos = 0;
+            return;
+        }
         // desloca o acumulador: as primeiras Hs amostras ja sairam
         std::copy (acc.begin() + Hs, acc.end(), acc.begin());
         std::fill (acc.end() - Hs, acc.end(), 0.0f);
@@ -406,8 +471,23 @@ private:
 
         // loop A-B e fim da musica
         const double a = loopA.load() * sampleRate, b = loopB.load() * sampleRate;
-        if (a >= 0.0 && b > a + Hs && srcPos >= b) srcPos = a;
-        if (srcPos >= total - W) { srcPos = (a >= 0.0 && b > a) ? a : 0.0; if (a < 0.0 || b <= a) playing = false; }
+        bool wrap = a >= 0.0 && b > a + Hs && srcPos >= b;
+        if (srcPos >= total - W)
+        {
+            if (a >= 0.0 && b > a) wrap = true;
+            else { srcPos = 0.0; playing = false; }
+        }
+        if (wrap)
+        {
+            ++loopPasses;
+            if (countInMode.load() == 2)
+            {
+                // nao poe grao novo: o que sobrou no acumulador e a metade que cai do ultimo grao
+                pendingCountInAt = a;
+                return;
+            }
+            srcPos = a;
+        }
 
         const int target = (int) srcPos;
         const int natural = prevStart + Hs;
@@ -466,6 +546,11 @@ private:
     std::atomic<float> speed { 1.0f }, gainTarget { 0.7f }, pitchSemis { 0.0f }, guitarCut { 0.0f }, trackBpm { 0.0f };
     std::atomic<double> trackFirstBeat { 0.0 };
     std::atomic<double> loopA { -1.0 }, loopB { -1.0 }, seekRequest { -1.0 }, position { 0.0 }, precisePosition { 0.0 };
+    std::atomic<int> countInMode { 0 }, countInBeat { 0 }, loopPasses { 0 };
+    std::atomic<bool> countInRequest { false };
+    // contagem (thread de audio)
+    int countInLeft = 0, countInPos = 0, countInBeatLen = 1;
+    double countInResume = -1.0, pendingCountInAt = -1.0;
 
     double sampleRate = 44100.0, srcPos = 0.0;
     int W = 2048, Hs = 1024, tolerance = 512, prevStart = 0, outPos = 0;

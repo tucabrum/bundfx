@@ -449,7 +449,7 @@ void GuitarProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (drumSync.load())
         {
             const float songBpm = playAlong.getTrackBpm();
-            if (playAlong.isPlaying() && songBpm > 0.0f)
+            if (playAlong.isPlaying() && songBpm > 0.0f && playAlong.getCountInBeat() == 0)   // na contagem, so o clique
             {
                 drums.setBpm (songBpm * playAlong.getSpeed());
                 if (! drums.isRunning()) { drums.setRunning (true); drumsStartedBySync = true; }

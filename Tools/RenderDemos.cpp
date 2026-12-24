@@ -1573,6 +1573,65 @@ static int runPracticeTests (const juce::StringArray& args)
                 if (b > 10) { lo = std::min (lo, pa.getPositionSeconds()); hi = std::max (hi, pa.getPositionSeconds()); }
             }
             check (lo >= 1.99 && hi <= 3.05 && pa.isPlaying(), "loop A-B 2,0-3,0 s: ficou entre " + juce::String (lo, 2) + " e " + juce::String (hi, 2) + " s por 4 s");
+            const int passes = pa.getLoopPasses();
+            check (passes >= 3 && passes <= 4, "voltas do loop contadas (treino de velocidade): " + juce::String (passes) + " em 4 s de um loop de 1 s");
+
+            // contagem ao dar Play: 4 cliques a 120 BPM (2 s) e so depois a musica
+            {
+                PlayAlong pc;
+                pc.prepare (sr);
+                pc.setTrack (track);
+                pc.setTrackBpm (120.0f);
+                pc.setVolumeDb (0.0f);
+                pc.setCountIn (1);
+                pc.setPlaying (true);
+                juce::AudioBuffer<float> o (2, 3 * sec);
+                o.clear();
+                int beatsSeen = 0, lastBeat = 0;
+                for (int p0 = 0; p0 < o.getNumSamples(); p0 += 128)
+                {
+                    pc.process (o.getWritePointer (0, p0), o.getWritePointer (1, p0), juce::jmin (128, o.getNumSamples() - p0));
+                    const int beat = pc.getCountInBeat();
+                    if (beat != lastBeat && beat > 0) ++beatsSeen;
+                    lastBeat = beat;
+                }
+                const float click = o.getMagnitude (0, 0, (int) (0.04 * sr));
+                const float between = rmsOf (o, (int) (0.1 * sr), (int) (0.35 * sr));        // entre o 1o e o 2o clique
+                const float lastGap = rmsOf (o, (int) (1.6 * sr), (int) (0.35 * sr));        // entre o 4o clique e a musica
+                const float song = rmsOf (o, (int) (2.3 * sr), (int) (0.5 * sr));
+                const double pos = pc.getPositionSeconds();
+                check (beatsSeen == 4 && click > 0.1f && between < 1.0e-4f && lastGap < 1.0e-4f && song > 0.1f && std::abs (pos - 1.0) < 0.1,
+                       "contagem ao dar Play: " + juce::String (beatsSeen) + " cliques em 2 s (120 BPM), silencio entre eles, musica depois (andou "
+                           + juce::String (pos, 2) + " s em 3 s)");
+            }
+
+            // contagem antes de cada volta: loop 2-3 s, 120 BPM -> 1 s de musica, 2 s de contagem, de novo do ponto A
+            {
+                PlayAlong pc;
+                pc.prepare (sr);
+                pc.setTrack (track);
+                pc.setTrackBpm (120.0f);
+                pc.setVolumeDb (0.0f);
+                pc.setLoop (2.0, 3.0);
+                pc.seek (2.0);
+                pc.setCountIn (2);
+                pc.setPlaying (true);
+                juce::AudioBuffer<float> o (2, (int) (6.5 * sr));
+                o.clear();
+                double posAt35 = -1.0;
+                for (int p0 = 0; p0 < o.getNumSamples(); p0 += 128)
+                {
+                    pc.process (o.getWritePointer (0, p0), o.getWritePointer (1, p0), juce::jmin (128, o.getNumSamples() - p0));
+                    if (posAt35 < 0.0 && p0 >= (int) (5.5 * sr)) posAt35 = pc.getPositionSeconds();
+                }
+                // linha do tempo: contagem 0-2 s, musica 2-3 s (A..B), contagem 3-5 s, musica 5-6 s (A..B)
+                const float gap = rmsOf (o, (int) (3.6 * sr), (int) (0.35 * sr));
+                const float again = rmsOf (o, (int) (5.2 * sr), (int) (0.5 * sr));
+                const int loops = pc.getLoopPasses();
+                check (gap < 1.0e-4f && again > 0.1f && loops == 2 && std::abs (posAt35 - 2.5) < 0.1,
+                       "contagem antes de cada volta: pausa com cliques entre as voltas, volta do ponto A (aos 5,5 s estava em "
+                           + juce::String (posAt35, 2) + " s), " + juce::String (loops) + " voltas completas em 6,5 s");
+            }
 
             // tom: muda a altura sem mudar a velocidade (e combinado com a velocidade)
             struct KeyCase { float semis, speed; };
