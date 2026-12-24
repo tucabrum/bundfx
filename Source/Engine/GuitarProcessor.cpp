@@ -2489,9 +2489,9 @@ namespace
             // ---- v29: anos 80 e Men I Trust ----
             // New wave: crunch brilhante e apertado, chorus e um eco curto.
             { "62 Hungry Like the Golf", {
-                { "out_level", -8.3f },
+                { "out_level", -7.4f },
                 { "cmp_on", 1 }, { "cmp_sustain", 3.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
-                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 7.0f },
+                { "amp_channel", 9 }, { "amp_gain", 4.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 7.0f },
                 { "amp_presence", 6.5f }, { "amp_master", 6.0f },
                 { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
                 { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.8f }, { "mod_depth", 4.0f }, { "mod_mix", 30 },
@@ -2552,7 +2552,7 @@ namespace
                 { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.7f }, { "mod_depth", 3.0f }, { "mod_mix", 30 },
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 29,
               { { "Groove", {} },
-                { "Solo", { { "od_on", 1 }, { "out_level", -8.2f } } } } },
+                { "Solo", { { "amp_channel", 4 }, { "amp_gain", 6.5f }, { "out_level", -4.4f } } } } },
             // Limpo morno com vibrato lento e leve (a "fita" que desafina), eco e placa.
             { "68 Ring of Pasta", {
                 { "out_level", -5.0f },
@@ -2566,7 +2566,7 @@ namespace
                 { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 20 } }, std, 29 },
             // Intro com a afinacao ondulando (vibrato de fita e eco com "wow"); depois o limpo seco e funkeado.
             { "69 Tea Among Shrubs", {
-                { "out_level", -5.0f },
+                { "out_level", -5.8f },
                 { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 15.0f }, { "cmp_blend", 60 },
                 { "amp_channel", 0 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 5.0f },
                 { "amp_presence", 4.5f }, { "amp_master", 6.0f },
@@ -2591,7 +2591,7 @@ namespace
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 25 }, { "dly_mix", 12 },
                 { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.4f }, { "rev_mix", 22 } }, fuzzFirst, 29,
               { { "Verse", {} },
-                { "Solo", { { "drv_on", 1 }, { "mod_mix", 20 }, { "dly_mix", 16 }, { "out_level", -10.0f } } } } },
+                { "Solo", { { "drv_on", 1 }, { "drv_tone", 4.0f }, { "mod_mix", 20 }, { "dly_mix", 16 }, { "out_level", -5.0f } } } } },
             // Sonhador: chorus fundo e lento, eco longo e muito reverb.
             { "71 Plum", {
                 { "out_level", -4.0f },
