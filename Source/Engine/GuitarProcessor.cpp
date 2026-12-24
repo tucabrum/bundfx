@@ -1824,8 +1824,8 @@ namespace
     // v10: cadeia com 10 blocos (Pitch e Wah entram desligados nos presets antigos).
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
-    // v26: captador recomendado em todos (kFactoryPickups).
-    constexpr int kFactoryVersion = 26;
+    // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
+    constexpr int kFactoryVersion = 27;
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -1865,6 +1865,13 @@ namespace
             { "38 Autumn Sleeves", "hb:neck;hollow body" },
             { "39 Is This Glove", "sc:bridge" },         { "40 Only Swallow", "any:bridge" },
             { "41 The Chill Is Gone", "hb:neck+bridge" },
+            { "42 Highway to Shell", "hb:bridge" },
+            { "43 Sweet Child O' Lime", "hb:neck", { { "Solo", "hb:bridge" } } },
+            { "44 Killer Quiche", "sc:middle+bridge" },  { "45 Under the Fridge", "sc:neck" },
+            { "46 Crepe", "any:neck", { { "Chorus", "any:bridge" } } },
+            { "47 Sultans of Swine", "sc:neck+middle;fingers, no pick" },
+            { "48 Iron Pan", "hb:bridge" },              { "49 Cowboys from Shell", "hb:bridge" },
+            { "50 Samba Pa Tea", "hb:neck" },            { "51 Plug In Gravy", "hb:bridge" },
         };
         return list;
     }
@@ -2276,6 +2283,105 @@ namespace
                 { "amp_presence", 5.0f }, { "amp_master", 6.5f },
                 { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 35.0f },
                 { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.8f }, { "rev_mix", 16 } }, std, 25 },
+            // ---- v27: terceiro lote (hard rock, classic rock, funk rock, alternativo, doom, groove metal, latino) ----
+            // Hard rock australiano: SG na ponte direto num Marshall pouco saturado. Sem pedal.
+            { "42 Highway to Shell", {
+                { "out_level", -10.6f },
+                { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 7.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f }, { "cab_room", 15 },
+                { "dly_on", 0 }, { "dly_mode", 1 }, { "dly_time", 300 }, { "dly_feedback", 15 }, { "dly_mix", 10 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 27,
+              { { "Riff", {} },
+                { "Solo", { { "amp_gain", 6.5f }, { "dly_on", 1 }, { "out_level", -8.8f } } } } },
+            // Les Paul no captador do braco num Marshall modificado; no solo, o wah meio aberto.
+            { "43 Sweet Child O' Lime", {
+                { "out_level", -6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "wah_on", 0 }, { "wah_mode", 2 }, { "wah_pos", 6.5f }, { "wah_q", 6.0f }, { "wah_mix", 100 },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.6f }, { "rev_mix", 12 } }, std, 27,
+              { { "Intro", {} },
+                { "Solo", { { "wah_on", 1 }, { "amp_gain", 7.5f }, { "dly_mix", 20 }, { "out_level", -5.0f } } } } },
+            // Treble booster num combo classe A no talo, delays longos para as harmonias.
+            { "44 Killer Quiche", {
+                { "out_level", -12.6f },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 6.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 6.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 7.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 75.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_lowmid", 3.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 600 }, { "dly_feedback", 30 }, { "dly_mix", 22 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.0f }, { "rev_mix", 15 } }, std, 27 },
+            // Strat limpa no braco, compressor leve e um pouco de chorus.
+            { "45 Under the Fridge", {
+                { "out_level", -8.1f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 0 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 9000.0f }, { "cab_micpos", 25.0f },
+                { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.6f }, { "mod_depth", 3.0f }, { "mod_mix", 25 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 27 },
+            // Verso limpo e o "chunk" de distorcao no refrao.
+            { "46 Crepe", {
+                { "out_level", -6.9f },
+                { "drv_on", 0 }, { "drv_type", 0 }, { "drv_gain", 8.0f }, { "drv_tone", 6.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.6f }, { "rev_mix", 16 } }, std, 27,
+              { { "Verse", {} },
+                { "Chorus", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "gate_thresh", -55.0f },
+                              { "rev_mix", 10 }, { "out_level", -11.7f } } } } },
+            // Strat na posicao 4, dedos e quase nada de efeito: ataque e medio.
+            { "47 Sultans of Swine", {
+                { "out_level", -9.2f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.5f }, { "cmp_attack", 15.0f }, { "cmp_blend", 50 },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 8500.0f }, { "cab_micpos", 25.0f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.4f }, { "rev_mix", 12 } }, std, 27 },
+            // Doom: treble booster num amp grave e cheio, 4x12 fechado.
+            { "48 Iron Pan", {
+                { "out_level", -7.9f }, { "gate_thresh", -55.0f },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 7.0f }, { "od_tone", 5.0f }, { "od_level", 5.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 7.0f }, { "amp_mid", 6.0f }, { "amp_treble", 4.5f },
+                { "amp_presence", 4.5f }, { "amp_master", 7.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 6000.0f }, { "cab_micpos", 35.0f },
+                { "eq_on", 1 }, { "eq_low", 2.0f }, { "eq_lowmid", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 10 } }, std, 27 },
+            // Groove metal: muito ganho, medio cavado, gate apertado.
+            { "49 Cowboys from Shell", {
+                { "out_level", -5.5f }, { "gate_thresh", -50.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.0f }, { "od_tone", 7.0f }, { "od_level", 6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 8.0f }, { "amp_bass", 6.5f }, { "amp_mid", 2.5f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_low", 2.0f }, { "eq_mid", -3.0f }, { "eq_high", -1.0f },
+                { "dly_on", 0 }, { "dly_mode", 0 }, { "dly_time", 350 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 6 } }, std, 27,
+              { { "Riff", {} },
+                { "Solo", { { "dly_on", 1 }, { "eq_mid", 0.0f }, { "amp_mid", 4.5f }, { "out_level", -4.6f } } } } },
+            // Boogie no canal de solo, braco, medio na frente: sustain macio e cantado.
+            { "50 Samba Pa Tea", {
+                { "out_level", -5.5f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 4.5f }, { "amp_mid", 7.5f }, { "amp_treble", 5.0f },
+                { "amp_presence", 4.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_mid", 2.0f }, { "eq_high", -1.5f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 25 }, { "dly_mix", 14 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.2f }, { "rev_mix", 18 } }, std, 27 },
+            // Fuzz rasgado e brilhante num Marshall para o riff rapido.
+            { "51 Plug In Gravy", {
+                { "out_level", -11.9f }, { "gate_thresh", -50.0f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 8.0f }, { "drv_tone", 6.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_highmid", 2.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 27 },
         };
     }
 }
