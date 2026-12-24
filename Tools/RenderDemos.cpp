@@ -1961,7 +1961,34 @@ static int runPracticeTests (const juce::StringArray& args)
             check (setlistOk, "Compartilhar setlist: vai no pacote com os presets; musica segue o preset renomeado (\"zz share test (3)\"); reimportar nao duplica");
         }
         const auto badIds = pm.unknownFactoryParamIds();
-        check (badIds.isEmpty(), "Presets de fabrica so usam parametros que existem" + (badIds.isEmpty() ? juce::String() : ": " + badIds.joinIntoString (", ")));
+        check (badIds.isEmpty(), "Presets de fabrica so usam parametros que existem (e captadores validos)" + (badIds.isEmpty() ? juce::String() : ": " + badIds.joinIntoString (", ")));
+        {
+            // captador recomendado: texto, descricao, preset x cena, e vai junto no estado
+            const bool texts = Pickup::parse ("HB:Bridge").toString() == "hb:bridge"
+                            && Pickup::parse ("sc:neck+middle").describe() == "neck + middle single coils (position 4)"
+                            && Pickup::parse ("hb:neck;tone rolled back").describe() == "neck humbucker, tone rolled back"
+                            && Pickup::parse ("any:bridge").describe() == "bridge pickup (single coil or humbucker)"
+                            && ! Pickup::parse ("xx:neck").isSet() && ! Pickup::parse ("hb:").isSet() && ! Pickup::parse ({}).isSet();
+            GuitarProcessor a;
+            a.setPresetPickup ("hb:bridge");
+            a.setScenePickup (1, "hb:neck");            // cena 2 nasce como copia, com o braco
+            const bool scenes = a.isSceneUsed (1) && a.getPickup() == "hb:bridge";
+            a.selectScene (1);
+            const bool inSolo = a.getPickup() == "hb:neck";
+            a.selectScene (0);
+            auto xml = a.createStateXml();
+            GuitarProcessor b;
+            b.restoreStateXml (*xml);
+            const bool kept = b.getPresetPickup() == "hb:bridge" && b.getScenePickup (1) == "hb:neck"
+                           && xml->getStringAttribute ("pickup") == "hb:bridge";
+            b.setScenePickup (1, {});
+            b.selectScene (1);
+            const bool cleared = b.getPickup() == "hb:bridge";
+            b.setPresetPickup ("nonsense");
+            const bool removed = b.getPresetPickup().isEmpty() && b.getPickup().isEmpty();
+            check (texts && scenes && inSolo && kept && cleared && removed,
+                   "Captador recomendado: texto e descricao; um por cena (solo no braco); vai no arquivo do preset; limpar volta ao do preset");
+        }
         {
             // ordem escrita com blocos de menos (como um preset de fabrica antigo): vira uma ordem completa
             GuitarProcessor tmp;

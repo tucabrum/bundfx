@@ -1204,6 +1204,38 @@ void GuitarProcessor::resetScenes()
         apvts.state.removeChild (scenes, nullptr);
 }
 
+juce::String GuitarProcessor::getPresetPickup() const { return apvts.state.getProperty (ids::pickup).toString(); }
+
+juce::String GuitarProcessor::getScenePickup (int index) const { return sceneTree (index).getProperty (ids::pickup).toString(); }
+
+juce::String GuitarProcessor::getPickup() const
+{
+    const auto scene = getScenePickup (getCurrentScene());
+    return scene.isNotEmpty() ? scene : getPresetPickup();
+}
+
+void GuitarProcessor::setPresetPickup (const juce::String& pickup)
+{
+    const auto text = Pickup::parse (pickup).toString();
+    if (text.isEmpty()) apvts.state.removeProperty (ids::pickup, nullptr);
+    else apvts.state.setProperty (ids::pickup, text, nullptr);
+}
+
+void GuitarProcessor::setScenePickup (int index, const juce::String& pickup)
+{
+    if (! juce::isPositiveAndBelow (index, kNumScenes)) return;
+    const auto text = Pickup::parse (pickup).toString();
+    if (! isSceneUsed (index))
+    {
+        if (text.isEmpty()) return;
+        if (index == getCurrentScene()) storeCurrentScene();
+        else copyCurrentSceneTo (index);
+    }
+    auto scene = sceneTree (index);
+    if (text.isEmpty()) scene.removeProperty (ids::pickup, nullptr);
+    else scene.setProperty (ids::pickup, text, nullptr);
+}
+
 //==============================================================================
 std::unique_ptr<juce::XmlElement> GuitarProcessor::createStateXml()
 {
@@ -1781,7 +1813,50 @@ namespace
     // v10: cadeia com 10 blocos (Pitch e Wah entram desligados nos presets antigos).
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
-    constexpr int kFactoryVersion = 25;
+    // v26: captador recomendado em todos (kFactoryPickups).
+    constexpr int kFactoryVersion = 26;
+
+    // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
+    // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
+    struct FactoryPickup
+    {
+        const char* preset;
+        const char* pickup;
+        std::vector<std::pair<const char*, const char*>> scenes {};   // nome da cena -> captador
+    };
+
+    const std::vector<FactoryPickup>& factoryPickups()
+    {
+        static const std::vector<FactoryPickup> list {
+            { "01 Crystal Clean", "sc:neck+middle" },    { "02 Classic Crunch", "hb:bridge" },
+            { "03 Lead Solo", "hb:neck" },               { "04 Hi-Gain Riff", "hb:bridge" },
+            { "05 Vintage Fuzz", "sc:neck" },            { "06 Ambient", "sc:neck" },
+            { "07 80s Chorus", "sc:neck+middle" },       { "08 Vintage Tremolo", "sc:neck" },
+            { "09 Funk Clean", "sc:middle+bridge" },     { "10 Jangle Clean", "sc:bridge" },
+            { "11 Octave Fuzz", "sc:neck" },             { "12 Funk Wah", "sc:neck+middle" },
+            { "13 Surf Spring", "sc:bridge" },           { "15 Blues Breaker", "hb:neck" },
+            { "16 Treble Boost Rock", "hb:bridge" },     { "17 Muff Sustain", "hb:neck" },
+            { "18 Swedish Death", "hb:bridge" },         { "19 Modern Metal", "hb:bridge" },
+            { "20 Live Scenes", "hb:bridge", { { "Solo", "hb:neck" }, { "Big lead", "hb:neck" } } },
+            { "21 Rotary Speaker", "sc:neck" },          { "22 Vibe Lead", "sc:neck" },
+            { "23 Violin Lead", "hb:neck;tone rolled back" },
+            { "24 Comfortably Dumb", "sc:bridge;Strat" },
+            { "25 EVH Brown", "hb:bridge" },             { "26 Texas Puddle", "sc:neck" },
+            { "27 Smells Like Teen Sprite", "hb:bridge" },
+            { "28 Enter Sandwich", "hb:bridge;active" },
+            { "29 Where the Streets Have No Shame", "any:bridge" },
+            { "30 Little Ping", "sc:neck" },             { "31 November Downpour", "hb:neck" },
+            { "32 Do I Wanna Snow", "hb:bridge" },       { "33 Biscuit Case", "hb:bridge" },
+            { "34 Don't Look Back in Hangar", "hb:bridge", { { "Solo", "hb:neck" } } },
+            { "35 Last Byte", "any:bridge" },
+            { "36 Crazy Drain", "hb:bridge", { { "Solo", "hb:neck" } } },
+            { "37 Folsom Prism Blues", "sc:bridge;Tele" },
+            { "38 Autumn Sleeves", "hb:neck;hollow body" },
+            { "39 Is This Glove", "sc:bridge" },         { "40 Only Swallow", "any:bridge" },
+            { "41 The Chill Is Gone", "hb:neck+bridge" },
+        };
+        return list;
+    }
 
     std::vector<FactoryPreset> factoryPresets()
     {
@@ -2207,6 +2282,22 @@ juce::StringArray PresetManager::unknownFactoryParamIds() const
         checkAll (fp.values);
         for (const auto& sc : fp.scenes) checkAll (sc.second);
     }
+    // captadores: preset e cena que existem, texto valido
+    const auto all = factoryPresets();
+    for (const auto& pk : factoryPickups())
+    {
+        const FactoryPreset* found = nullptr;
+        for (const auto& fp : all) if (juce::String (fp.name) == pk.preset) found = &fp;
+        if (found == nullptr) { bad.add (juce::String ("pickup of a missing preset: ") + pk.preset); continue; }
+        if (Pickup::parse (pk.pickup).toString() != pk.pickup) bad.add (juce::String (pk.preset) + ": pickup " + pk.pickup);
+        for (const auto& [sceneName, pickup] : pk.scenes)
+        {
+            bool sceneFound = false;
+            for (const auto& sc : found->scenes) sceneFound |= juce::String (sc.first) == sceneName;
+            if (! sceneFound) bad.add (juce::String (pk.preset) + ": pickup of a missing scene " + sceneName);
+            if (Pickup::parse (pickup).toString() != pickup) bad.add (juce::String (pk.preset) + ": pickup " + pickup);
+        }
+    }
     return bad;
 }
 
@@ -2271,6 +2362,16 @@ void PresetManager::restoreFactoryPresets (bool onlyOutdated, bool recreateDelet
             processor.setSceneName ((int) i, fp.scenes[i].first);
         }
         processor.selectScene (0);
+        processor.setPresetPickup ({});   // nao herda o do preset aberto
+        for (const auto& pk : factoryPickups())
+            if (juce::String (pk.preset) == fp.name)
+            {
+                processor.setPresetPickup (pk.pickup);
+                for (const auto& [sceneName, pickup] : pk.scenes)
+                    for (int i = 0; i < GuitarProcessor::kNumScenes; ++i)
+                        if (processor.isSceneUsed (i) && processor.getSceneName (i) == sceneName)
+                            processor.setScenePickup (i, pickup);
+            }
         processor.apvts.state.setProperty (ids::cabIrPath, juce::String(), nullptr);
         processor.apvts.state.setProperty (ids::ampCapturePath, juce::String(), nullptr);
         processor.apvts.state.removeProperty (ids::matchCurve, nullptr);   // nao herda a curva do preset aberto

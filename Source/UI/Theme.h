@@ -363,7 +363,9 @@ public:
 
     void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override
     {
-        label.setBounds (10, 1, box.getWidth() - 34, box.getHeight() - 2);
+        // "textRightInset": espaco reservado a direita (o icone de captador da caixa de presets)
+        const int inset = (int) box.getProperties().getWithDefault ("textRightInset", 0);
+        label.setBounds (10, 1, box.getWidth() - 34 - inset, box.getHeight() - 2);
         label.setFont (juce::FontOptions (15.0f));
     }
 

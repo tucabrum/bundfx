@@ -4,6 +4,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <map>
 #include "Params.h"
+#include "Pickup.h"
 #include "../DSP/NoiseGate.h"
 #include "../DSP/DriveModule.h"
 #include "../DSP/OverdriveModule.h"
@@ -154,6 +155,16 @@ public:
     void clearScene (int index);
     /** Todas as cenas vazias, cena 1 atual (o som nao muda). */
     void resetScenes();
+    // Captador recomendado (texto de Pickup): o do preset e, se quiser, um diferente por cena
+    // (ex.: ponte no riff, braco no solo). Vai junto no arquivo do preset e no Share.
+    /** O que vale agora: o da cena atual, senao o do preset. */
+    juce::String getPickup() const;
+    juce::String getPresetPickup() const;
+    /** Vazio = igual ao do preset. */
+    juce::String getScenePickup (int index) const;
+    void setPresetPickup (const juce::String& pickup);
+    /** So em cena em uso (uma cena vazia e criada como copia do som atual). */
+    void setScenePickup (int index, const juce::String& pickup);
     static bool isSceneParam (const juce::String& paramId) { return paramId != ids::inChannel && paramId != ids::inGain; }
     /** Delay/reverb que a cena desligou continuam com os ajustes antigos enquanto a cauda soa
         ("spillover"); os da cena nova entram quando a cauda acaba, quando o bloco e ligado ou

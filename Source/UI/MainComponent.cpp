@@ -104,6 +104,9 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
     addAndMakeVisible (statusLabel);
 
     presetBox.setTextWhenNothingSelected ("No preset");
+    presetBox.getProperties().set ("textRightInset", 24);
+    addAndMakeVisible (pickupBadge);   // por cima da caixa, antes da setinha
+    pickupBadge.onMenu = [this] { showPickupMenu(); };
     presetBox.onChange = [this]
     {
         const int idx = presetBox.getSelectedItemIndex();
@@ -120,6 +123,7 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
             recLabel.setTooltip (missing.isEmpty() ? juce::String()
                                                    : missing.joinIntoString ("\n") + "\nPut the file in Documents\\BundFx (IRs or Captures) and reopen the preset.");
         }
+        refreshPickup (true);
         updateStage();
     };
     prevButton.onClick   = [this] { stepPreset (-1); };
@@ -705,6 +709,7 @@ void MainComponent::timerCallback()
     if (++tick % 6 == 0)
     {
         updateHistory();
+        refreshPickup();   // cena trocada (tambem por MIDI ou no palco), desfazer, A/B...
         chainView.repaint();
         if (standalone && tick % 60 == 0) enableMidiInputs();   // controle MIDI ligado com o app aberto
         const auto status = deviceStatus();
@@ -781,6 +786,7 @@ void MainComponent::resized()
     const int boxW = juce::jlimit (150, 260, top.getWidth() - fixedLeft);
     place (prevButton, top, 34, true);
     place (presetBox, top, boxW, true);
+    pickupBadge.setBounds (presetBox.getRight() - 30 - 24, presetBox.getY(), 24, presetBox.getHeight());
     place (nextButton, top, 34, true);
     place (saveButton, top, 64, true);
     place (saveAsButton, top, 84, true);
@@ -1149,6 +1155,7 @@ void MainComponent::setStageVisible (bool shouldShow)
 void MainComponent::updateStage()
 {
     if (stage == nullptr) return;
+    stage->setPickup (Pickup::parse (processor.getPickup()));
     const auto current = presets.currentName.isNotEmpty() ? presets.currentName : presetBox.getText();
     if (! activeSetlist.songs.empty())
     {
@@ -1168,6 +1175,79 @@ void MainComponent::updateStage()
     auto nameAt = [this, n] (int i) { return n > 0 ? presetFiles[(i + n) % n].getFileNameWithoutExtension() : juce::String(); };
     stage->setInfo (current, idx >= 0 ? nameAt (idx - 1) : juce::String(), idx >= 0 ? nameAt (idx + 1) : juce::String(),
                     idx >= 0 ? "PRESET " + juce::String (idx + 1) + " OF " + juce::String (n) : juce::String(), {});
+}
+
+void MainComponent::refreshPickup (bool force)
+{
+    const int scene = processor.getCurrentScene();
+    const bool fromScene = processor.getScenePickup (scene).isNotEmpty();
+    const auto now = processor.getPickup() + (fromScene ? "|" + processor.getSceneName (scene) : juce::String());
+    if (now == shownPickup && ! force) return;
+    shownPickup = now;
+    const auto pickup = Pickup::parse (processor.getPickup());
+    pickupBadge.setPickup (pickup, fromScene ? processor.getSceneName (scene) : juce::String());
+    if (stage != nullptr) stage->setPickup (pickup);
+}
+
+void MainComponent::showPickupMenu()
+{
+    // posicoes x tipos; o id diz qual (base + posicao*10 + tipo)
+    static const int kPositions[] = { Pickup::neck, Pickup::middle, Pickup::bridge, Pickup::neck | Pickup::middle,
+                                      Pickup::middle | Pickup::bridge, Pickup::neck | Pickup::bridge };
+    static const char* kPositionNames[] = { "Neck", "Middle", "Bridge", "Neck + middle", "Middle + bridge", "Neck + bridge" };
+    static const Pickup::Type kTypes[] = { Pickup::single, Pickup::humbucker, Pickup::p90, Pickup::either };
+    static const char* kTypeNames[] = { "Single coil", "Humbucker", "P90", "Single coil or humbucker" };
+    enum { presetBase = 1000, sceneBase = 2000, noneId = 900, sameAsPresetId = 2900 };
+
+    auto build = [] (juce::PopupMenu& menu, const Pickup& current, int base)
+    {
+        for (int p = 0; p < 6; ++p)
+        {
+            juce::PopupMenu types;
+            for (int t = 0; t < 4; ++t)
+                types.addItem (base + p * 10 + t, kTypeNames[t], true, current.positions == kPositions[p] && current.type == kTypes[t]);
+            menu.addSubMenu (kPositionNames[p], types, true, nullptr, current.positions == kPositions[p]);
+        }
+    };
+
+    const int scene = processor.getCurrentScene();
+    const auto presetPickup = Pickup::parse (processor.getPresetPickup());
+    const auto scenePickup = Pickup::parse (processor.getScenePickup (scene));
+
+    juce::PopupMenu m;
+    m.addSectionHeader ("Recommended pickup for this preset");
+    build (m, presetPickup, presetBase);
+    m.addItem (noneId, "None (any pickup)", true, ! presetPickup.isSet());
+    if (processor.isSceneUsed (scene))
+    {
+        juce::PopupMenu sm;
+        build (sm, scenePickup, sceneBase);
+        sm.addItem (sameAsPresetId, "Same as the preset", true, ! scenePickup.isSet());
+        m.addSeparator();
+        m.addSubMenu ("Only in scene \"" + processor.getSceneName (scene) + "\"", sm, true, nullptr, scenePickup.isSet());
+    }
+    m.addSeparator();
+    m.addItem (-1, "Save the preset to keep it. It goes along in Share > Export.", false, false);
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&pickupBadge), [safe, scene] (int id)
+    {
+        if (safe == nullptr || id <= 0) return;
+        auto& proc = safe->processor;
+        auto choice = [] (int rel)
+        {
+            Pickup p;
+            p.positions = kPositions[juce::jlimit (0, 5, rel / 10)];
+            p.type = kTypes[juce::jlimit (0, 3, rel % 10)];
+            return p.toString();
+        };
+        if (id == noneId) proc.setPresetPickup ({});
+        else if (id == sameAsPresetId) proc.setScenePickup (scene, {});
+        else if (id >= sceneBase) proc.setScenePickup (scene, choice (id - sceneBase));
+        else if (id >= presetBase) proc.setPresetPickup (choice (id - presetBase));
+        safe->refreshPickup (true);
+        safe->updateHistory();
+    });
 }
 
 void MainComponent::chooseSetlist (const juce::String& name)

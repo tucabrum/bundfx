@@ -8,6 +8,7 @@
 #include "StageView.h"
 #include "SceneBar.h"
 #include "UpdateChecker.h"
+#include "PickupBadge.h"
 
 namespace timbre
 {
@@ -71,6 +72,9 @@ private:
     // ---- Palco e setlists ----
     void setStageVisible (bool);
     void updateStage();
+    /** Icone do captador recomendado (preset ou cena atual): atualiza se mudou. */
+    void refreshPickup (bool force = false);
+    void showPickupMenu();
     void chooseSetlist (const juce::String& name);
     void showSetlistEditor();
     bool loadPresetNamed (const juce::String& name);
@@ -104,6 +108,8 @@ private:
     TunerPanel tunerPanel { processor };
 
     juce::ComboBox presetBox;
+    PickupBadge pickupBadge;
+    juce::String shownPickup;
     juce::TextButton prevButton { "<" }, nextButton { ">" }, saveButton { "Save" }, saveAsButton { "Save as" },
                      deleteButton { "Delete" }, shareButton { "Share" }, tunerButton { "Tuner" }, recButton { "Record" },
                      folderButton { "Open folder" }, audioButton { "Audio settings" },

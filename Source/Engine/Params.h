@@ -211,6 +211,7 @@ namespace ids
     inline const juce::Identifier ampCapturePath { "ampCapturePath" };
     inline const juce::Identifier matchCurve { "matchCurve" };   // 53 valores em dB (1/6 de oitava, 40 Hz-16 kHz)
     inline const juce::Identifier matchInfo  { "matchInfo" };    // "referencia.wav|DI.wav" (para mostrar no painel)
+    inline const juce::Identifier pickup     { "pickup" };       // captador recomendado (Pickup.h); tambem em cada SCENE
 }
 
 inline const juce::StringArray& cabModelNames()

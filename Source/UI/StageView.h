@@ -3,6 +3,7 @@
 #include "ChainView.h"
 #include "TunerPanel.h"
 #include "SceneBar.h"
+#include "PickupBadge.h"
 
 namespace timbre
 {
@@ -344,6 +345,14 @@ public:
         repaint();
     }
 
+    /** Captador recomendado: icone maior e o nome embaixo do preset (nada quando nao ha). */
+    void setPickup (const Pickup& p)
+    {
+        if (p.toString() == pickup.toString()) return;
+        pickup = p;
+        repaint();
+    }
+
     void setSetlists (const juce::StringArray& names, const juce::String& active)
     {
         setlistBox.clear (juce::dontSendNotification);
@@ -409,6 +418,20 @@ public:
         while (size > 28.0f && juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), currentName) > nameArea.getWidth() - 40.0f)
             g.setFont (fonts::heading (size -= 4.0f));
         g.drawText (currentName.isEmpty() ? juce::String ("No preset") : currentName, nameArea, juce::Justification::centred);
+
+        if (pickup.isSet())
+        {
+            // icone de 26 px + "BRIDGE HUMBUCKER", centrados
+            const auto label = pickup.describe().toUpperCase();
+            const juce::Font font (fonts::caps (14.0f));
+            const float textW = juce::GlyphArrangement::getStringWidth (font, label);
+            auto row = pickupArea.withSizeKeepingCentre (juce::jmin (pickupArea.getWidth(), 26.0f + 12.0f + textW), 26.0f);
+            draw::pickup (g, row.removeFromLeft (26.0f), pickup, colours::textDim, colours::textFaint.withAlpha (0.6f));
+            row.removeFromLeft (12.0f);
+            g.setColour (colours::textDim);
+            g.setFont (font);
+            g.drawText (label, row, juce::Justification::centredLeft, true);
+        }
 
         if (note.isNotEmpty())
         {
@@ -479,6 +502,7 @@ public:
         prevArea = centre.removeFromLeft (juce::jmin (220.0f, centre.getWidth() * 0.18f));
         nextArea = centre.removeFromRight (prevArea.getWidth());
         noteArea = centre.removeFromBottom (44.0f);
+        pickupArea = centre.removeFromBottom (34.0f);
         nameArea = centre.withTrimmedTop (24.0f);
         tuner.setBounds (getLocalBounds().withTrimmedTop (58).withTrimmedBottom (86).reduced (60, 20));
     }
@@ -587,6 +611,8 @@ private:
     SceneBar scenes;
     juce::ComboBox setlistBox;
     juce::String currentName, prevName, nextName, positionText, note;
+    Pickup pickup;
+    juce::Rectangle<float> pickupArea;
     juce::Rectangle<float> nameArea, noteArea, prevArea, nextArea, pedalArea, looperTitle, looperBar;
     int hover = -1;
 };
