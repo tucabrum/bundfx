@@ -143,6 +143,23 @@
     <li>Ficam iguais em todas as cenas: a ordem dos blocos, o IR do gabinete, a captura NAM e o ganho/canal de entrada.</li>
   </ul>
   <div class="box tip"><b>Para solos:</b> crie uma cena “Solo” com o Overdrive ligado (Mid-hump com Drive baixo e Level alto, ou Clean boost), o delay ligado e o <b>Output</b> 2 a 3 dB mais alto. Um pisão e pronto, sem corte.</div>
+  <h3>Modelos de amp</h3>
+  <p>A lista no topo do bloco <b>Amp</b> tem 13 amplificadores, agrupados em Clean, Crunch e High gain (mais o <b>Capture</b>, abaixo). Cada um tem o próprio circuito: estágios de ganho, o <i>tone stack</i> (o EQ passivo do amp, então Bass/Mid/Treble agem e interagem como no original), válvulas de potência e sag. Todos saem no mesmo volume; a dica embaixo dos knobs descreve o modelo escolhido.</p>
+  <table>
+    <tr><th>Modelo</th><th>Inspirado em</th><th>Bom para</th></tr>
+    <tr><td><b>Clean</b> / <b>Crunch</b> / <b>Lead</b></td><td>os canais originais do BundFx</td><td>uso geral (os presets antigos continuam soando igual)</td></tr>
+    <tr><td><b>US Clean</b></td><td>o clean americano dos anos 60</td><td>clean cristalino com médios cavados, country, funk, base para pedais</td></tr>
+    <tr><td><b>Jazz Solid</b></td><td>o clean transistorizado dos anos 80</td><td>clean seco e uniforme, jazz, chorus</td></tr>
+    <tr><td><b>Tweed</b></td><td>os combos americanos dos anos 50</td><td>drive solto e sensível à palhetada; sem master, o Gain também empurra as válvulas de potência</td></tr>
+    <tr><td><b>Top Boost</b></td><td>o combo inglês classe A</td><td>brilho e “chime”, quebra cedo; pop inglês dos anos 60, Brian May, The Edge</td></tr>
+    <tr><td><b>Plexi</b></td><td>o cabeçote inglês de 100 W do fim dos anos 60</td><td>rock clássico; limpa ao baixar o volume da guitarra</td></tr>
+    <tr><td><b>Smooth OD</b></td><td>os amps overdrive boutique</td><td>solo cantado, blues e fusion</td></tr>
+    <tr><td><b>Brit 800</b></td><td>o cabeçote inglês com master dos anos 80</td><td>hard rock, médios agressivos</td></tr>
+    <tr><td><b>Fat Brit</b></td><td>os amps ingleses de médios gordos</td><td>stoner, doom, fuzz</td></tr>
+    <tr><td><b>Mark Lead</b></td><td>o lead californiano com EQ gráfico em V</td><td>thrash, solos de prog</td></tr>
+    <tr><td><b>Modern Hi-Gain</b></td><td>o high gain retificado dos anos 90</td><td>metal moderno, afinações baixas</td></tr>
+  </table>
+  <div class="box tip">Nos modelos inspirados em amps valvulados, os knobs em 5 nem sempre são “planos”: no US Clean, por exemplo, o meio já vem cavado, como no original. Comece com tudo em 5 e mexa a partir daí.</div>
   <h3>Capturas de amp reais (NAM)</h3>
   <p>No bloco <b>Amp</b>, <b>Load capture...</b> carrega uma captura <code>.nam</code> (Neural Amp Modeler) — o som de um amplificador de verdade, gravado e “aprendido” por uma rede neural. Há milhares grátis em <b>tone3000.com</b>. Guarde-as em <code>Documentos\BundFx\Captures</code> (subpastas viram submenus) e elas aparecem direto no menu. <b>Gain</b> é o quanto você empurra a entrada da captura, <b>Bass/Mid/Treble/Presence</b> ajustam depois, <b>Master</b> é o volume.</p>
   <div class="box tip">Capturas “full rig” já incluem o gabinete: nesse caso, desligue o bloco <b>Cab</b>. Capturas “amp only” (ou “DI”) pedem o gabinete ligado.</div>

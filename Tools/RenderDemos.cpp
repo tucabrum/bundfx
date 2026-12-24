@@ -330,22 +330,104 @@ static int runModuleTests (const juce::StringArray& args)
     di2.copyFrom (0, 0, di, 0, 0, di.getNumSamples());
     di2.copyFrom (1, 0, di, 0, 0, di.getNumSamples());
     const float diRms = rmsOf (di2, 0, di2.getNumSamples());
-    std::cout << "\n== Amp: RMS de saida (dB relativo ao DI) | bass/mid/treble/presence/master = 5 ==\n         gain:   0      2.5     5      7.5     10\n";
-    const char* chans[] = { "Clean", "Crunch", "Lead" };
-    for (int ch = 0; ch < 3; ++ch)
+    std::cout << "\n== Amp: RMS de saida (dB relativo ao DI) | bass/mid/treble/presence/master = 5 ==\n"
+              << "                   gain:   0      2.5     5      7.5     10   | sem equilibrio (tabela measured)\n";
     {
-        std::cout << "  " << juce::String (chans[ch]).paddedRight (' ', 12);
-        for (float g : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
+        juce::String table;
+        auto measureAmp = [&] (int ch, float g, bool raw)
         {
             AmpModule amp;
+            amp.setCalibrating (raw);
             amp.prepare (sr, 128);
             amp.setParameters (ch, g, 5, 5, 5, 5, 5);
             amp.reset();
             juce::AudioBuffer<float> b; b.makeCopyOf (di2);
             processInBlocks (amp, b);
-            std::cout << juce::String (gainToDb (rmsOf (b, 0, b.getNumSamples()) / diRms), 1).paddedLeft (' ', 7);
+            return gainToDb (rmsOf (b, 0, b.getNumSamples()) / diRms);
+        };
+        float legacyWorst = 0.0f, balanceWorst = 0.0f;
+        juce::String balanceWho;
+        for (int ch = 0; ch < AmpModule::kNumChannels; ++ch)
+        {
+            if (ch == (int) AmpModule::Channel::capture) continue;
+            const auto& v = AmpModule::voicing ((AmpModule::Channel) ch);
+            juce::String line = "  " + AmpModule::channelNames()[ch].paddedRight (' ', 20);
+            juce::String rawLine;
+            table << "  " << AmpModule::channelNames()[ch] << ": v.measured = { ";
+            int k = 0;
+            for (float g : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
+            {
+                const float with = measureAmp (ch, g, false), raw = measureAmp (ch, g, true);
+                line << juce::String (with, 1).paddedLeft (' ', 7);
+                rawLine << juce::String (raw, 1).paddedLeft (' ', 6);
+                table << juce::String (raw, 1) << "f" << (k < 4 ? ", " : " };\n");
+                if (ch <= 2) legacyWorst = std::max (legacyWorst, std::abs (raw - v.measured[(size_t) k]));
+                const float dev = std::abs (with - (v.target + 0.5f * g));
+                if (dev > balanceWorst) { balanceWorst = dev; balanceWho = AmpModule::channelNames()[ch] + " gain " + juce::String (g, 1); }
+                ++k;
+            }
+            std::cout << line << "   |" << rawLine << "\n";
         }
-        std::cout << "\n";
+        if (args.contains ("--calibrate-amps"))
+            std::cout << "\nTabelas para o AmpModule (measured):\n" << table;
+        check (legacyWorst < 0.3f, "Amp: Clean/Crunch/Lead soam como antes (diferenca maxima " + juce::String (legacyWorst, 2) + " dB das tabelas originais)");
+        check (balanceWorst < 1.5f, "Amp: volume equilibrado entre os " + juce::String (AmpModule::kNumChannels - 1)
+                                    + " modelos (desvio maximo " + juce::String (balanceWorst, 1) + " dB, " + balanceWho + ")");
+
+        // tone stack de cada modelo: cada knob mexe na sua faixa; knobs em 5 ~ 0 dB no meio da faixa
+        bool knobsOk = true;
+        juce::String knobDetail;
+        for (int ch = 0; ch < AmpModule::kNumChannels; ++ch)
+        {
+            const auto& v = AmpModule::voicing ((AmpModule::Channel) ch);
+            if (v.stack < 0) continue;
+            ToneStack ts;
+            ts.prepare (sr);
+            ts.setParts (v.parts);
+            auto db = [&] (double hz, double t, double m, double l) { return 20.0 * std::log10 (ts.magnitude (hz, t, m, l) * ts.getNorm()); };
+            const double bassRange = db (80, .5, .5, 1) - db (80, .5, .5, 0);
+            const double trebRange = db (5000, 1, .5, .5) - db (5000, 0, .5, .5);
+            const double midRange  = db (600, .5, 1, .5) - db (600, .5, 0, .5);
+            const double noon      = db (1000, .5, .5, .5);
+            const bool ok = bassRange > 3.0 && trebRange > 4.0 && midRange > 2.0 && std::abs (noon) < 9.0;
+            knobsOk = knobsOk && ok;
+            knobDetail << AmpModule::channelNames()[ch] << " " << juce::roundToInt (bassRange) << "/" << juce::roundToInt (midRange)
+                       << "/" << juce::roundToInt (trebRange) << (ok ? "" : " (!)") << "; ";
+        }
+        check (knobsOk, "Amp: tone stack de cada modelo, faixa em dB de Bass/Mid/Treble: " + knobDetail);
+
+        // carater: quanto cada modelo distorce um acorde tocado com forca (energia fora das notas)
+        auto distortion = [&] (int ch, float gain)
+        {
+            AmpModule amp;
+            amp.setCalibrating (true);
+            amp.prepare (sr, 128);
+            amp.setParameters (ch, gain, 5, 5, 5, 5, 5);
+            amp.reset();
+            const int len = (int) sr;
+            juce::AudioBuffer<float> b (2, len);
+            for (int i = 0; i < len; ++i)
+            {
+                const float x = 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / sr);
+                b.setSample (0, i, x); b.setSample (1, i, x);
+            }
+            processInBlocks (amp, b);
+            // THD aproximado: energia total menos a da fundamental (correlacao com seno/cosseno de 220 Hz)
+            double sc = 0, cc = 0, tot = 0;
+            for (int i = len / 2; i < len; ++i)
+            {
+                const double y = b.getSample (0, i), ph = 2.0 * juce::MathConstants<double>::pi * 220.0 * i / sr;
+                sc += y * std::sin (ph); cc += y * std::cos (ph); tot += y * y;
+            }
+            const double n = len / 2, fund = 2.0 * (sc * sc + cc * cc) / n;
+            return std::sqrt (std::max (0.0, tot - fund) / std::max (1.0e-12, fund)) * 100.0;
+        };
+        using C = AmpModule::Channel;
+        const double usClean = distortion ((int) C::usClean, 3), jazz = distortion ((int) C::jazz, 3),
+                     plexi = distortion ((int) C::plexi, 6), modern = distortion ((int) C::modernHi, 6), mark = distortion ((int) C::markLead, 6);
+        check (usClean < 8 && jazz < 8 && plexi > usClean * 2 && modern > plexi && mark > plexi,
+               "Amp: carater (THD de uma nota forte): US Clean " + juce::String (usClean, 1) + "%, Jazz Solid " + juce::String (jazz, 1)
+               + "%, Plexi " + juce::String (plexi, 1) + "%, Mark Lead " + juce::String (mark, 1) + "%, Modern Hi-Gain " + juce::String (modern, 1) + "%");
     }
 
     // ---------------- Overdrive e Distortion ----------------
@@ -2451,6 +2533,34 @@ static int runPracticeTests (const juce::StringArray& args)
             bool ok = true;
             for (int t = 0; t < 3; ++t) { d.showTab (t); ok = ok && draws (d, 1360, 64); }
             check (ok, "doca Looper / Play along / Drums (as 3 abas)");
+        }
+        {
+            // painel do Amp: lista agrupada de modelos, ligada ao parametro pelo id (nao pela posicao)
+            auto* chParam = proc.apvts.getParameter (ids::ampChannel);
+            chParam->setValueNotifyingHost (chParam->convertTo0to1 ((float) AmpModule::Channel::plexi));
+            ParamPanel panel (proc);
+            Selection sel; sel.kind = Selection::Kind::module; sel.module = ModuleId::amp;
+            panel.show (sel);
+            juce::ComboBox* box = nullptr;
+            for (auto* c : panel.getChildren()) if (auto* cb = dynamic_cast<juce::ComboBox*> (c)) box = cb;
+            const bool drawn = draws (panel, 1100, 470);
+            bool ok = box != nullptr && box->getNumItems() == AmpModule::kNumChannels && box->getText() == "Plexi";
+            if (box != nullptr)
+            {
+                box->setSelectedId ((int) AmpModule::Channel::modernHi + 1, juce::sendNotificationSync);
+                ok = ok && juce::roundToInt (proc.apvts.getRawParameterValue (ids::ampChannel)->load()) == (int) AmpModule::Channel::modernHi;
+                chParam->setValueNotifyingHost (chParam->convertTo0to1 ((float) AmpModule::Channel::tweed));
+                ok = ok && box->getText() == "Tweed";
+            }
+            if (drawn && args.contains ("--keep"))
+            {
+                const auto img = panel.createComponentSnapshot (panel.getLocalBounds());
+                juce::FileOutputStream os (outFolder (args).getChildFile ("amp-panel.png"));
+                if (os.openedOk()) { os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
+            }
+            check (drawn && ok, "painel do Amp: " + juce::String (box != nullptr ? box->getNumItems() : 0)
+                                + " modelos em grupos; a lista e o parametro andam juntos (Plexi, Modern Hi-Gain, Tweed)");
+            chParam->setValueNotifyingHost (chParam->convertTo0to1 ((float) AmpModule::Channel::crunch));
         }
         props.getFile().deleteFile();
     }

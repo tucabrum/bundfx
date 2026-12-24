@@ -305,7 +305,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     // Amp
     addBool   (ids::ampOn, "Amp on", true);
-    addChoice (ids::ampChannel, "Channel", { "Clean", "Crunch", "Lead", "Capture (NAM)" }, 1);
+    addChoice (ids::ampChannel, "Channel", { "Clean", "Crunch", "Lead", "Capture (NAM)", "Tweed", "US Clean", "Jazz Solid",
+                                               "Top Boost", "Plexi", "Brit 800", "Fat Brit", "Smooth OD", "Mark Lead", "Modern Hi-Gain" }, 1);
     addFloat  (ids::ampGain, "Gain", knob (5), 5.0f, "");
     addFloat  (ids::ampBass, "Bass", knob (5), 5.0f, "");
     addFloat  (ids::ampMid, "Mid", knob (5), 5.5f, "");
