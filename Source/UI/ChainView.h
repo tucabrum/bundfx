@@ -79,6 +79,13 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             return "Detune " + juce::String (value (ids::pitCents), 0) + " c";
         }
         case ModuleId::wah:    return choiceText (ids::wahMode);
+        case ModuleId::special:
+            switch ((int) value (ids::spcMode))
+            {
+                case 0:  return "Slow Gear  " + juce::String (juce::roundToInt (value (ids::spcRise))) + " ms";
+                case 1:  return "Defretter";
+                default: return "Lo-fi  wow " + juce::String (value (ids::spcWow), 1);
+            }
         case ModuleId::match:
         {
             if (processor.isComparing()) return "Hearing reference";

@@ -9,7 +9,8 @@ namespace timbre
 // EQ depois do gabinete (molda o timbre final), Mod/Delay/Reverb como no loop de efeitos de um amp.
 // EQ 2 fica antes do Amp (molda como ele distorce), Mod 2 e Delay 2 logo depois dos originais.
 // Match logo depois do gabinete: corrige o timbre do amp+gabinete, antes do EQ final e dos efeitos.
-static const ChainOrder kDefaultOrder { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::od, ModuleId::drive, ModuleId::eq2,
+// Special depois do Wah e antes dos drives: o Slow Gear e o Defretter precisam das notas limpas.
+static const ChainOrder kDefaultOrder { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::special, ModuleId::od, ModuleId::drive, ModuleId::eq2,
                                         ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
                                         ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
 
@@ -59,6 +60,9 @@ GuitarProcessor::GuitarProcessor()
     wahMode = p (ids::wahMode); wahPos = p (ids::wahPos); wahSens = p (ids::wahSens); wahRate = p (ids::wahRate);
     wahQ = p (ids::wahQ); wahMix = p (ids::wahMix);
     matchAmount = p (ids::matchAmount); matchLevel = p (ids::matchLevel);
+    spcMode = p (ids::spcMode); spcSens = p (ids::spcSens); spcRise = p (ids::spcRise); spcAttack = p (ids::spcAttack);
+    spcTone = p (ids::spcTone); spcGlide = p (ids::spcGlide); spcWow = p (ids::spcWow); spcFlutter = p (ids::spcFlutter);
+    spcAge = p (ids::spcAge); spcNoise = p (ids::spcNoise); spcMix = p (ids::spcMix); spcLevel = p (ids::spcLevel);
 
     for (int m = 0; m < kNumModules; ++m)
         bypass[(size_t) m] = p (bypassParamId ((ModuleId) m));
@@ -110,6 +114,7 @@ void GuitarProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     eq2.prepare (sampleRate, maxBlock);
     pitch.prepare (sampleRate, maxBlock);
     wah.prepare (sampleRate, maxBlock);
+    special.prepare (sampleRate, maxBlock);
     match.prepare (sampleRate, maxBlock);
     reference.prepare (sampleRate);
     if (auto ref = reference.getSource(); ref != nullptr && std::abs (ref->rate - sampleRate) > 1.0)
@@ -183,6 +188,13 @@ void GuitarProcessor::pushParametersToModules()
                          pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
     wah.setParameters ((int) wahMode->load(), wahPos->load(), wahSens->load(), wahRate->load(), wahQ->load(), wahMix->load());
     match.setLevel (matchLevel->load());
+    {
+        SpecialModule::Settings s;
+        s.mode = (int) spcMode->load(); s.sens = spcSens->load(); s.riseMs = spcRise->load(); s.attack = spcAttack->load();
+        s.tone = spcTone->load(); s.glide = spcGlide->load(); s.wow = spcWow->load(); s.flutter = spcFlutter->load();
+        s.age = spcAge->load(); s.noise = spcNoise->load(); s.mixPct = spcMix->load(); s.levelDb = spcLevel->load();
+        special.setParameters (s);
+    }
     inGainSm.setTargetValue (dbToGain (inGain->load()));
     outGainSm.setTargetValue (dbToGain (outLevel->load()));
 }
@@ -206,6 +218,7 @@ void GuitarProcessor::processModule (ModuleId m, juce::AudioBuffer<float>& b)
         case ModuleId::mod2:   mod2.process (b); break;
         case ModuleId::eq2:    eq2.process (b); break;
         case ModuleId::match:  match.process (b); break;
+        case ModuleId::special: special.process (b); break;
         default: break;
     }
 }
@@ -229,6 +242,7 @@ void GuitarProcessor::resetModule (ModuleId m)
         case ModuleId::mod2:   mod2.reset(); break;
         case ModuleId::eq2:    eq2.reset(); break;
         case ModuleId::match:  match.reset(); break;
+        case ModuleId::special: special.reset(); break;
         default: break;
     }
 }

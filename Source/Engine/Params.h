@@ -5,7 +5,8 @@
 namespace timbre
 {
 /** Os blocos reordenaveis da cadeia. Novos blocos entram sempre no fim (os numeros ficam salvos em presets). */
-enum class ModuleId { drive = 0, amp, cab, delay, reverb, mod, comp, eq, pitch, wah, od, delay2, mod2, eq2, match, count };
+// A ordem da cadeia e guardada com 4 bits por bloco num inteiro de 64 bits: cabem 16 blocos (special e o ultimo).
+enum class ModuleId { drive = 0, amp, cab, delay, reverb, mod, comp, eq, pitch, wah, od, delay2, mod2, eq2, match, special, count };
 
 constexpr int kNumModules = (int) ModuleId::count;
 
@@ -41,6 +42,7 @@ inline juce::String moduleName (ModuleId m)
         case ModuleId::mod2:   return "Mod 2";
         case ModuleId::eq2:    return "EQ 2";
         case ModuleId::match:  return "Match";
+        case ModuleId::special: return "Special";
         default: break;
     }
     return {};
@@ -65,6 +67,7 @@ inline juce::String modulePrefix (ModuleId m)
         case ModuleId::mod2:   return "mod2";
         case ModuleId::eq2:    return "eq2";
         case ModuleId::match:  return "match";
+        case ModuleId::special: return "spc";
         default: break;
     }
     return {};
@@ -204,6 +207,21 @@ namespace ids
     inline const juce::String matchAmount { "match_amount" };
     inline const juce::String matchLevel  { "match_level" };
 
+    // Special (Slow Gear, Defretter, Lo-fi / Tape)
+    inline const juce::String spcOn      { "spc_on" };
+    inline const juce::String spcMode    { "spc_mode" };
+    inline const juce::String spcSens    { "spc_sens" };
+    inline const juce::String spcRise    { "spc_rise" };
+    inline const juce::String spcAttack  { "spc_attack" };
+    inline const juce::String spcTone    { "spc_tone" };
+    inline const juce::String spcGlide   { "spc_glide" };
+    inline const juce::String spcWow     { "spc_wow" };
+    inline const juce::String spcFlutter { "spc_flutter" };
+    inline const juce::String spcAge     { "spc_age" };
+    inline const juce::String spcNoise   { "spc_noise" };
+    inline const juce::String spcMix     { "spc_mix" };
+    inline const juce::String spcLevel   { "spc_level" };
+
     // Propriedades de estado (nao sao parametros)
     inline const juce::Identifier chainOrder { "chainOrder" };          // formato antigo (ate 8 blocos, 3 bits cada)
     inline const juce::Identifier chainOrderList { "chainOrderList" };  // formato atual: "pit,cmp,wah,drv,..." 
@@ -226,7 +244,7 @@ inline juce::String blockNameForParamId (const juce::String& id)
     static const std::pair<const char*, const char*> blocks[] = {
         { "pit", "Pitch" }, { "cmp", "Comp" }, { "wah", "Wah" }, { "od", "Overdrive" }, { "drv", "Distortion" }, { "amp", "Amp" }, { "cab", "Cab" },
         { "eq", "EQ" }, { "mod", "Mod" }, { "dly", "Delay" }, { "rev", "Reverb" },
-        { "dly2", "Delay 2" }, { "mod2", "Mod 2" }, { "eq2", "EQ 2" }, { "match", "Match" } };
+        { "dly2", "Delay 2" }, { "mod2", "Mod 2" }, { "eq2", "EQ 2" }, { "match", "Match" }, { "spc", "Special" } };
     const auto prefix = id.upToFirstOccurrenceOf ("_", false, false);
     for (const auto& [pre, name] : blocks)
         if (prefix == pre) return name;
@@ -424,6 +442,21 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addBool  (ids::matchOn, "Match on", false);
     addFloat (ids::matchAmount, "Amount", pct, 100.0f, "%");
     addFloat (ids::matchLevel, "Level", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB");
+
+    // Special: desligado (presets antigos continuam iguais)
+    addBool   (ids::spcOn, "Special on", false);
+    addChoice (ids::spcMode, "Mode", { "Slow Gear", "Defretter", "Lo-fi / Tape" }, 0);
+    addFloat  (ids::spcSens, "Sens", knob (5), 5.0f, "");
+    addFloat  (ids::spcRise, "Rise", skewed (10.0f, 2000.0f, 300.0f, 1.0f), 300.0f, "ms");
+    addFloat  (ids::spcAttack, "Attack", knob (5), 5.0f, "");
+    addFloat  (ids::spcTone, "Tone", knob (5), 5.0f, "");
+    addFloat  (ids::spcGlide, "Glide", knob (5), 3.0f, "");
+    addFloat  (ids::spcWow, "Wow", knob (5), 4.0f, "");
+    addFloat  (ids::spcFlutter, "Flutter", knob (5), 3.0f, "");
+    addFloat  (ids::spcAge, "Age", knob (5), 5.0f, "");
+    addFloat  (ids::spcNoise, "Noise", knob (5), 0.0f, "");
+    addFloat  (ids::spcMix, "Mix", pct, 100.0f, "%");
+    addFloat  (ids::spcLevel, "Level", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB");
 
     return { p.begin(), p.end() };
 }

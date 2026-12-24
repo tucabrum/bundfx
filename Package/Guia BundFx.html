@@ -105,7 +105,7 @@
   <h2 id="tour">5. Tour pela tela</h2>
   <h3>A cadeia de sinal</h3>
   <ul>
-    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Overdrive → Distortion → EQ 2 → Amp → Cab → Match → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
+    <li>A fila de blocos no alto é a ordem do som: <b>Pitch → Comp → Wah → Special → Overdrive → Distortion → EQ 2 → Amp → Cab → Match → EQ → Mod → Mod 2 → Delay → Delay 2 → Reverb</b>. Arraste um bloco para mudar a ordem.</li>
     <li><b>Delay 2, Mod 2 e EQ 2</b> são segundas cópias, com ajustes próprios. Exemplos: um <i>slapback</i> curto (Delay 2) junto com um delay longo; phaser + chorus; um EQ antes do Amp (aperta o grave do high gain, empurra o médio no solo) e outro no fim. Começam desligados, e com <b>Hide unused</b> só aparecem quando você liga.</li>
     <li><b>Mod</b> tem 10 modos: Chorus, Phaser, Tremolo, Flanger, Vibrato, <b>Rotary</b> (caixa giratória de órgão — Rate ~0,8 Hz = lento, ~6,5 Hz = rápido; troque o Rate por cena e ela acelera/freia como a de verdade), <b>Uni-Vibe</b> (o “vibe” pulsante dos anos 60), <b>Ensemble</b> (chorus de três vozes, largo), <b>Harmonic tremolo</b> (graves e agudos pulsando em oposição) e <b>Pattern tremolo</b> (picota o som em ritmo: escolha o padrão e use <b>Tap</b> no tempo da música). A dica embaixo dos knobs explica o que cada um faz em cada modo.</li>
     <li><b>Overdrive</b> (5 modelos): <i>Mid-hump</i> (o overdrive verde clássico, empurra os médios), <i>Transparent</i> (mantém o timbre da guitarra), <i>Blues</i> (aberto e suave), <i>Clean boost</i> (só volume, até +20 dB) e <i>Treble booster</i> (o booster de germânio dos anos 60; o Tone vira <b>Range</b>). Use na frente de um amp já crocante, ou empurrando a Distortion.</li>
@@ -160,7 +160,15 @@
     <tr><td><b>Modern Hi-Gain</b></td><td>o high gain retificado dos anos 90</td><td>metal moderno, afinações baixas</td></tr>
   </table>
   <div class="box tip">Nos modelos inspirados em amps valvulados, os knobs em 5 nem sempre são “planos”: no US Clean, por exemplo, o meio já vem cavado, como no original. Comece com tudo em 5 e mexa a partir daí.</div>
-  <h3>Capturas de amp reais (NAM)</h3>
+  <h3>Special: swell, fretless e fita</h3>
+  <p>O bloco <b>Special</b> (logo depois do Wah, antes dos drives) mexe no jeito de cada nota. Escolha o modo no topo do bloco:</p>
+  <table>
+    <tr><th>Modo</th><th>O que faz</th><th>Knobs</th></tr>
+    <tr><td><b>Slow Gear</b></td><td>Cada nota nova começa calada e sobe sozinha: som de violino, sem o ataque da palheta. Ótimo para timbres ambient e “volume swells” sem mexer no volume da guitarra.</td><td><b>Rise</b> = tempo da subida; <b>Sens</b> = quão suave uma palhetada ainda conta como nota nova (suba se tocar leve)</td></tr>
+    <tr><td><b>Defretter</b></td><td>Guitarra fretless: ataque macio, um “uáá” que abre depois de cada nota e a nota chegando um pouco de baixo, como um dedo deslizando sem traste.</td><td><b>Attack</b> = maciez do ataque; <b>Tone</b> = quanto “uáá”; <b>Glide</b> = de quão baixo a nota chega (0 = desliga); <b>Sens</b></td></tr>
+    <tr><td><b>Lo-fi / Tape</b></td><td>Fita gasta: a afinação oscila devagar (wow) e rápido (flutter), o som fica mais estreito e saturado, com chiado opcional. O “som de fita” do indie e do lo-fi.</td><td><b>Wow</b>, <b>Flutter</b>, <b>Age</b> = idade da fita, <b>Noise</b> = chiado, <b>Mix</b> (abaixo de 100% mistura o som limpo, como um chorus)</td></tr>
+  </table>
+  <div class="box tip">Slow Gear e Defretter precisam de notas limpas: deixe o Special antes do Overdrive/Distortion (o lugar padrão). O Lo-fi / Tape pode ir em qualquer lugar; depois do Cab ele “grava” o som inteiro na fita.</div>
   <p>No bloco <b>Amp</b>, <b>Load capture...</b> carrega uma captura <code>.nam</code> (Neural Amp Modeler) — o som de um amplificador de verdade, gravado e “aprendido” por uma rede neural. Há milhares grátis em <b>tone3000.com</b>. Guarde-as em <code>Documentos\BundFx\Captures</code> (subpastas viram submenus) e elas aparecem direto no menu. <b>Gain</b> é o quanto você empurra a entrada da captura, <b>Bass/Mid/Treble/Presence</b> ajustam depois, <b>Master</b> é o volume.</p>
   <div class="box tip">Capturas “full rig” já incluem o gabinete: nesse caso, desligue o bloco <b>Cab</b>. Capturas “amp only” (ou “DI”) pedem o gabinete ligado.</div>
   <h3>Match: copiar o timbre de uma gravação</h3>

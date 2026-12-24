@@ -18,6 +18,7 @@
 #include "../DSP/PitchModule.h"
 #include "../DSP/WahModule.h"
 #include "../DSP/MatchModule.h"
+#include "../DSP/SpecialModule.h"
 #include "ReferencePlayer.h"
 #include "Looper.h"
 #include "MidiMap.h"
@@ -266,6 +267,7 @@ private:
     std::atomic<float> *cmpSustain, *cmpAttack, *cmpBlend, *cmpLevel;
     std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix;
     std::atomic<float> *wahMode, *wahPos, *wahSens, *wahRate, *wahQ, *wahMix;
+    std::atomic<float> *spcMode, *spcSens, *spcRise, *spcAttack, *spcTone, *spcGlide, *spcWow, *spcFlutter, *spcAge, *spcNoise, *spcMix, *spcLevel;
     std::atomic<float> *matchAmount, *matchLevel;
     std::array<std::atomic<float>*, kNumModules> bypass {};
 
@@ -282,6 +284,7 @@ private:
     PitchModule pitch;
     WahModule wah;
     MatchModule match;
+    SpecialModule special;
     ReferencePlayer reference;
     mutable juce::CriticalSection referenceStatusLock;
     juce::String referenceError;

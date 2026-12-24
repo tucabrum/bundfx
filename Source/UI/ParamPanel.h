@@ -314,6 +314,16 @@ private:
             hint = juce::String (tips[t]) + " Combine with the Distortion block to stack.";
             repaint();
         }
+        if (selection.kind == Selection::Kind::module && selection.module == ModuleId::special)
+        {
+            static const char* tips[] = {
+                "Slow Gear: every new note starts silent and swells in over Rise - violin-like, no pick attack. Sens = how soft a note still counts as new (raise it for light picking). Keep it before the drives.",
+                "Defretter: a fretless guitar. Attack softens the pick, Tone is the vocal \"mwah\" that opens after each note, Glide makes the note arrive from slightly below. Sens = how soft a note still counts as new.",
+                "Lo-fi / Tape: a worn tape. Wow = slow pitch wobble, Flutter = fast wobble, Age = narrower and more saturated, Noise = hiss. Mix below 100% blends the clean signal (a chorus-like shimmer)." };
+            const int t = juce::jlimit (0, 2, (int) processor.apvts.getRawParameterValue (ids::spcMode)->load());
+            hint = tips[t];
+            repaint();
+        }
         if (selection.kind == Selection::Kind::module && selection.module == ModuleId::drive)
         {
             static const char* tips[] = {
@@ -552,6 +562,20 @@ private:
                     hint = matchHint();
                     break;
                 }
+                case ModuleId::special:
+                    addModeBox (ids::spcMode);
+                    addModeKnob (ids::spcSens, ids::spcMode, { 0, 1 });
+                    addModeKnob (ids::spcRise, ids::spcMode, { 0 });
+                    addModeKnob (ids::spcAttack, ids::spcMode, { 1 });
+                    addModeKnob (ids::spcTone, ids::spcMode, { 1 });
+                    addModeKnob (ids::spcGlide, ids::spcMode, { 1 });
+                    addModeKnob (ids::spcWow, ids::spcMode, { 2 });
+                    addModeKnob (ids::spcFlutter, ids::spcMode, { 2 });
+                    addModeKnob (ids::spcAge, ids::spcMode, { 2 });
+                    addModeKnob (ids::spcNoise, ids::spcMode, { 2 });
+                    addModeKnob (ids::spcMix, ids::spcMode, { 2 });
+                    addKnob (ids::spcLevel);
+                    break;
                 case ModuleId::wah:
                     addModeBox (ids::wahMode);
                     addKnob (ids::wahPos);

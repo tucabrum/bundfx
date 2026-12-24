@@ -430,6 +430,130 @@ static int runModuleTests (const juce::StringArray& args)
                + "%, Plexi " + juce::String (plexi, 1) + "%, Mark Lead " + juce::String (mark, 1) + "%, Modern Hi-Gain " + juce::String (modern, 1) + "%");
     }
 
+    // ---------------- Special: Slow Gear, Defretter, Lo-fi / Tape ----------------
+    std::cout << "\n== Special ==\n";
+    {
+        constexpr double twoPi = juce::MathConstants<double>::twoPi;
+        // duas notas palhetadas (decaindo), em 0,1 s e 1,2 s
+        auto plucks = [&] (double hz)
+        {
+            const int len = (int) (2.4 * sr);
+            juce::AudioBuffer<float> b (2, len);
+            b.clear();
+            for (const double t0 : { 0.1, 1.2 })
+                for (int i = (int) (t0 * sr); i < len; ++i)
+                {
+                    const double t = i / sr - t0;
+                    const float v = 0.3f * (float) (std::exp (-t / 0.8) * std::sin (twoPi * hz * t));
+                    b.setSample (0, i, v); b.setSample (1, i, v);   // a 2a nota substitui a 1a
+                }
+            return b;
+        };
+        auto run = [&] (SpecialModule::Settings s, juce::AudioBuffer<float> b)
+        {
+            SpecialModule m;
+            m.prepare (sr, 128);
+            m.setParameters (s);
+            m.reset();
+            processInBlocks (m, b);
+            return b;
+        };
+        auto win = [&] (const juce::AudioBuffer<float>& b, double from, double to)
+        {
+            return gainToDb (rmsOf (b, (int) (from * sr), (int) ((to - from) * sr)));
+        };
+        // frequencia media por cruzamentos de zero (subindo) numa janela
+        auto freqAt = [&] (const juce::AudioBuffer<float>& b, double from, double to)
+        {
+            const int a = (int) (from * sr), z = (int) (to * sr);
+            double first = -1, last = -1; int count = 0;
+            for (int i = a + 1; i < z; ++i)
+            {
+                const float y0 = b.getSample (0, i - 1), y1 = b.getSample (0, i);
+                if (y0 < 0.0f && y1 >= 0.0f)
+                {
+                    const double pos = (i - 1) + y0 / (y0 - y1);
+                    if (first < 0) first = pos; else ++count;
+                    last = pos;
+                }
+            }
+            return count > 0 ? count * sr / (last - first) : 0.0;
+        };
+        auto cents = [] (double f, double ref) { return 1200.0 * std::log2 (f / ref); };
+
+        const auto in = plucks (220.0);
+        {
+            SpecialModule::Settings s; s.mode = 0; s.riseMs = 300.0f;
+            const auto out = run (s, in);
+            bool ok = true;
+            juce::String detail;
+            for (const double t0 : { 0.1, 1.2 })
+            {
+                const float early = win (out, t0, t0 + 0.015) - win (in, t0, t0 + 0.015);
+                const float later = win (out, t0 + 0.4, t0 + 0.5) - win (in, t0 + 0.4, t0 + 0.5);
+                ok = ok && early < -20.0f && std::abs (later) < 3.0f;
+                detail << juce::String (early, 1) << " / " << juce::String (later, 1) << " dB; ";
+            }
+            check (ok, "Slow Gear: cada nota comeca calada e sobe em 300 ms (inicio / depois de 0,4 s, contra a entrada): " + detail);
+        }
+        {
+            SpecialModule::Settings s; s.mode = 1; s.attack = 5.0f; s.tone = 5.0f; s.glide = 10.0f;
+            const auto out = run (s, plucks (220.0));
+            const float attack = win (out, 0.1, 0.105) - win (in, 0.1, 0.105);
+            const float body = win (out, 0.5, 0.7) - win (in, 0.5, 0.7);
+            const double early = cents (freqAt (out, 0.11, 0.15), 220.0), late = cents (freqAt (out, 0.4, 0.8), 220.0);
+            check (attack < -8.0f && std::abs (body) < 5.0f && early < -12.0 && std::abs (late) < 3.0,
+                   "Defretter: ataque amaciado (" + juce::String (attack, 1) + " dB), corpo no volume (" + juce::String (body, 1)
+                   + " dB), a nota chega de baixo (" + juce::String (early, 0) + " cents no inicio, " + juce::String (late, 1) + " depois)");
+        }
+        {
+            auto sine = [&] (double hz, float amp)
+            {
+                juce::AudioBuffer<float> b (2, (int) (3.0 * sr));
+                for (int i = 0; i < b.getNumSamples(); ++i)
+                {
+                    const float v = amp * (float) std::sin (twoPi * hz * i / sr);
+                    b.setSample (0, i, v); b.setSample (1, i, v);
+                }
+                return b;
+            };
+            auto spread = [&] (const juce::AudioBuffer<float>& b)   // maior variacao de afinacao em janelas de 50 ms
+            {
+                double lo = 1e9, hi = -1e9;
+                for (double t = 0.5; t < 2.9; t += 0.05)
+                {
+                    const double c = cents (freqAt (b, t, t + 0.05), 440.0);
+                    lo = std::min (lo, c); hi = std::max (hi, c);
+                }
+                return hi - lo;
+            };
+            SpecialModule::Settings s; s.mode = 2; s.age = 0.0f; s.noise = 0.0f;
+            s.wow = 10.0f; s.flutter = 0.0f;
+            const double wobbly = spread (run (s, sine (440.0, 0.2f)));
+            s.wow = 0.0f;
+            const double steady = spread (run (s, sine (440.0, 0.2f)));
+            check (wobbly > 10.0 && steady < 2.0, "Lo-fi / Tape: Wow oscila a afinacao (" + juce::String (wobbly, 1) + " cents de variacao; sem wow "
+                                                  + juce::String (steady, 1) + ")");
+            auto highLoss = [&] (float age)
+            {
+                SpecialModule::Settings a; a.mode = 2; a.wow = 0; a.flutter = 0; a.age = age; a.noise = 0;
+                const auto lo = run (a, sine (1000.0, 0.05f)), hi = run (a, sine (8000.0, 0.05f));
+                return win (lo, 1.0, 2.0) - win (hi, 1.0, 2.0);
+            };
+            const float young = highLoss (0.0f), old = highLoss (10.0f);
+            check (young < 3.0f && old > 12.0f, "Lo-fi / Tape: Age fecha os agudos (8 kHz contra 1 kHz: Age 0 = -" + juce::String (young, 1)
+                                                + " dB, Age 10 = -" + juce::String (old, 1) + " dB)");
+            juce::AudioBuffer<float> silence (2, (int) sr);
+            silence.clear();
+            SpecialModule::Settings q; q.mode = 2; q.noise = 0.0f;
+            const float quiet = win (run (q, silence), 0.2, 1.0);
+            q.noise = 10.0f;
+            const float hiss = win (run (q, silence), 0.2, 1.0);
+            check (quiet < -100.0f && hiss > -65.0f && hiss < -35.0f, "Lo-fi / Tape: Noise 0 = silencio (" + juce::String (quiet, 0) + " dB), Noise 10 = chiado de fita ("
+                                                                      + juce::String (hiss, 1) + " dB)");
+        }
+    }
+
     // ---------------- Overdrive e Distortion ----------------
     // Sem compensacao: a curva medida (vai para as tabelas "measured" dos modulos). Com compensacao:
     // o volume deve subir so ~0,5 dB por ponto de gain (Level 0 dB = perto do ganho unitario).
@@ -1983,7 +2107,7 @@ static int runPracticeTests (const juce::StringArray& args)
         // ordem salva por uma versao antiga (sem os blocos novos): eles entram nos lugares padrao
         const auto order = GuitarProcessor::orderFromString ("pit,cmp,wah,od,drv,amp,cab,eq,mod,dly,rev");
         const auto txt = GuitarProcessor::orderToString (order);
-        check (txt == "pit,cmp,wah,od,drv,eq2,amp,cab,match,eq,mod,mod2,dly,dly2,rev",
+        check (txt == "pit,cmp,wah,spc,od,drv,eq2,amp,cab,match,eq,mod,mod2,dly,dly2,rev",
                "Ordem de um preset antigo completada: " + txt);
     }
 
@@ -2173,7 +2297,7 @@ static int runPracticeTests (const juce::StringArray& args)
             for (size_t i = 0; i < shortOrder.size(); ++i) shortOrder[i] = i < 14 ? fourteen[i] : ModuleId::drive;
             tmp.setOrder (shortOrder);
             const auto txt = GuitarProcessor::orderToString (tmp.getOrder());
-            check (txt == "pit,cmp,wah,drv,od,eq2,amp,cab,match,eq,mod,mod2,dly,dly2,rev", "Ordem com um bloco a menos e repetido vira completa: " + txt);
+            check (txt == "pit,cmp,wah,spc,drv,od,eq2,amp,cab,match,eq,mod,mod2,dly,dly2,rev", "Ordem com um bloco a menos e repetido vira completa: " + txt);
         }
 
         // troca sem corte: nota continua soando durante a troca de cena (troca de preset abaixa o volume por alguns ms)
@@ -2562,6 +2686,49 @@ static int runPracticeTests (const juce::StringArray& args)
                                 + " modelos em grupos; a lista e o parametro andam juntos (Plexi, Modern Hi-Gain, Tweed)");
             chParam->setValueNotifyingHost (chParam->convertTo0to1 ((float) AmpModule::Channel::crunch));
         }
+        {
+            // painel do Special: cada modo mostra so os seus knobs
+            auto* modeParam = proc.apvts.getParameter (ids::spcMode);
+            ParamPanel panel (proc);
+            Selection sel; sel.kind = Selection::Kind::module; sel.module = ModuleId::special;
+            panel.show (sel);
+            panel.setSize (1100, 470);
+            auto visibleSliders = [&panel]
+            {
+                int n = 0;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    for (auto* ch : c.getChildren())
+                    {
+                        if (! ch->isVisible()) continue;
+                        if (dynamic_cast<juce::Slider*> (ch) != nullptr) ++n;
+                        walk (*ch);
+                    }
+                };
+                walk (panel);
+                return n;
+            };
+            juce::String counts;
+            bool ok = true;
+            const int expected[] = { 3, 5, 6 };   // Sens/Rise/Level; Sens/Attack/Tone/Glide/Level; Wow/Flutter/Age/Noise/Mix/Level
+            for (int m = 0; m < 3; ++m)
+            {
+                modeParam->setValueNotifyingHost (modeParam->convertTo0to1 ((float) m));
+                panel.show (sel);
+                const bool drawn = draws (panel, 1100, 470);
+                const int n = visibleSliders();
+                ok = ok && drawn && n == expected[m];
+                counts << SpecialModule::modeNames()[m] << " " << n << "; ";
+                if (drawn && args.contains ("--keep"))
+                {
+                    const auto img = panel.createComponentSnapshot (panel.getLocalBounds());
+                    juce::FileOutputStream os (outFolder (args).getChildFile ("special-panel-" + juce::String (m) + ".png"));
+                    if (os.openedOk()) { os.setPosition (0); os.truncate(); juce::PNGImageFormat().writeImageToStream (img, os); }
+                }
+            }
+            check (ok, "painel do Special: knobs de cada modo (" + counts + ")");
+            modeParam->setValueNotifyingHost (modeParam->convertTo0to1 (0.0f));
+        }
         props.getFile().deleteFile();
     }
 
@@ -2724,6 +2891,20 @@ static int runMatchTests (const juce::StringArray& args)
         check (! other.getMatchCurve (back) && at (ModuleId::match) == at (ModuleId::cab) + 1
                    && other.apvts.getRawParameterValue (ids::matchOn)->load() < 0.5f,
                "preset antigo: sem curva, Match desligado logo depois do Cab");
+        check (at (ModuleId::special) == at (ModuleId::wah) + 1 && other.apvts.getRawParameterValue (ids::spcOn)->load() < 0.5f,
+               "preset antigo: Special desligado, logo depois do Wah");
+        GuitarProcessor withSpecial;
+        withSpecial.apvts.getParameter (ids::spcOn)->setValueNotifyingHost (1.0f);
+        withSpecial.apvts.getParameter (ids::spcMode)->setValueNotifyingHost (withSpecial.apvts.getParameter (ids::spcMode)->convertTo0to1 (1.0f));
+        auto moved = withSpecial.getOrder();
+        std::rotate (moved.begin(), std::find (moved.begin(), moved.end(), ModuleId::special), std::find (moved.begin(), moved.end(), ModuleId::special) + 1);
+        withSpecial.setOrder (moved);   // Special no comeco da cadeia
+        auto saved = withSpecial.createStateXml();
+        GuitarProcessor back2;
+        back2.restoreStateXml (*saved);
+        check (back2.getOrder()[0] == ModuleId::special && back2.apvts.getRawParameterValue (ids::spcOn)->load() > 0.5f
+                   && juce::roundToInt (back2.apvts.getRawParameterValue (ids::spcMode)->load()) == 1,
+               "Special: ligado, modo e posicao na cadeia voltam com o preset (16 blocos na ordem)");
     }
 
     // 5) Comparar: a referencia toca no lugar da guitarra, no mesmo volume, sincronizada com o Reamp
