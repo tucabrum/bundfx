@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <vector>
 #include "Filters.h"
+#include "PitchModule.h"
 
 namespace timbre
 {
@@ -13,11 +14,14 @@ namespace timbre
 
     Spring usa outro algoritmo: 3 "molas", cada uma um laco de atraso com uma cadeia de 60 filtros
     passa-tudo (dispersao: os graves demoram mais que os agudos, o que gera o "pingo"/chirp tipico
-    de reverb de mola de amp), amortecimento e banda limitada como num tanque de verdade. */
+    de reverb de mola de amp), amortecimento e banda limitada como num tanque de verdade.
+
+    Shimmer e o hall com a cauda passando por um pitch shift de uma oitava acima que volta para dentro
+    da rede: cada volta soa uma oitava mais alta, como um coral/orgao subindo atras do som. */
 class ReverbModule
 {
 public:
-    enum class Type { room = 0, hall, plate, spring };
+    enum class Type { room = 0, hall, plate, spring, shimmer };
 
     void prepare (double newSampleRate, int /*maxBlockSize*/)
     {
@@ -47,6 +51,9 @@ public:
         springHp.set (Biquad::Type::highPass, sampleRate, 180.0f, 0.7f);
         springLp.set (Biquad::Type::lowPass, sampleRate, 4200.0f, 0.7f);
 
+        for (auto& s : shimShift) s.prepare (sampleRate);
+        shimHp.set (Biquad::Type::highPass, sampleRate, 400.0f, 0.7f);
+        shimLp.set (Biquad::Type::lowPass, sampleRate, 7000.0f, 0.7f);
         mixSmoothed.reset (sampleRate, 0.05);
         inputHp.set (Biquad::Type::highPass, sampleRate, 140.0f, 0.7f);
         updateParameters();
@@ -66,11 +73,16 @@ public:
         inputHp.reset(); outLs.reset();
         for (auto& sp : springs) { std::fill (sp.line.begin(), sp.line.end(), 0.0f); sp.ap.fill (0.0f); sp.pos = 0; sp.damp = 0.0f; }
         springHp.reset(); springLp.reset();
+        for (auto& s : shimShift) s.reset();
+        shimHp.reset(); shimLp.reset();
+        shimPrev = 0.0f;
     }
 
-    void setParameters (int newType, float decaySec, float preDelayMs, float size0to10, float tone0to10, float mixPct)
+    void setParameters (int newType, float decaySec, float preDelayMs, float size0to10, float tone0to10, float mixPct,
+                        float shimmer0to10 = 5.0f)
     {
-        type = (Type) juce::jlimit (0, 3, newType);
+        type = (Type) juce::jlimit (0, 4, newType);
+        shimmer = shimmer0to10 / 10.0f;
         decay = decaySec;
         preMs = preDelayMs;
         size = size0to10 / 10.0f;
@@ -96,6 +108,12 @@ public:
             const float inL = L[i];
             const float inR = stereo ? R[i] : inL;
             float x = inputHp.process (0.5f * (inL + inR), 0);
+            if (type == Type::shimmer)
+            {
+                // a cauda volta uma oitava acima (sem graves, para nao embolar), limitada por tanh
+                const float up = shimShift[0].process (shimPrev, 2.0f, 34.0f);
+                x += std::tanh (shimLp.process (shimHp.process (up, 0), 0) * shimGain);
+            }
 
             // pre-delay
             preDelay[(size_t) prePos] = x;
@@ -146,6 +164,7 @@ public:
 
             float wetL = out[0] - out[2] + out[4] - out[6] + 0.5f * (out[1] - out[7]);
             float wetR = out[1] - out[3] + out[5] - out[7] + 0.5f * (out[2] - out[4]);
+            shimPrev = 0.5f * (wetL + wetR);
             wetL = outLs.process (wetL, 0) * outGain;
             wetR = outLs.process (wetR, 1) * outGain;
 
@@ -235,8 +254,10 @@ private:
             case Type::room:  typeScale = 0.38f; typeTone = 0.8f;  diffusion = 0.62f; break;
             case Type::hall:  typeScale = 1.0f;  typeTone = 0.9f;  diffusion = 0.70f; break;
             case Type::plate: typeScale = 0.62f; typeTone = 1.25f; diffusion = 0.76f; break;
+            case Type::shimmer: typeScale = 1.0f; typeTone = 1.0f; diffusion = 0.74f; break;
             case Type::spring: break;
         }
+        shimGain = 0.55f * shimmer;
 
         // molas: comprimentos primos entre si (~29-41 ms, Size muda +-30%)
         {
@@ -268,7 +289,7 @@ private:
         outLs.set (Biquad::Type::lowShelf, sampleRate, 250.0f, 0.7f, -3.0f);
         preSamples = juce::jlimit (0, preMask - 1, (int) (preMs * 0.001f * (float) sampleRate));
         // nivel do molhado ~ igual ao seco com mix 100% (medido: estava 14-16 dB abaixo)
-        outGain = type == Type::hall ? 1.75f : 1.4f;
+        outGain = (type == Type::hall || type == Type::shimmer) ? 1.75f : 1.4f;
     }
 
     std::array<Spring, 3> springs;
@@ -290,6 +311,10 @@ private:
 
     std::array<std::vector<float>, kDiffusers> diffusers;
     std::array<int, kDiffusers> diffPos {};
+
+    std::array<GrainShifter, 1> shimShift;
+    Biquad shimHp, shimLp;
+    float shimmer = 0.5f, shimGain = 0.27f, shimPrev = 0.0f;
 
     juce::SmoothedValue<float> mixSmoothed { 0.2f };
     Biquad inputHp, outLs;

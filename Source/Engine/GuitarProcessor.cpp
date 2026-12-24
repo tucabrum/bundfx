@@ -51,18 +51,20 @@ GuitarProcessor::GuitarProcessor()
     }
 
     revType = p (ids::revType); revDecay = p (ids::revDecay); revPreDelay = p (ids::revPreDelay);
-    revSize = p (ids::revSize); revTone = p (ids::revTone); revMix = p (ids::revMix);
+    revSize = p (ids::revSize); revTone = p (ids::revTone); revMix = p (ids::revMix); revShimmer = p (ids::revShimmer);
 
 
     cmpSustain = p (ids::cmpSustain); cmpAttack = p (ids::cmpAttack); cmpBlend = p (ids::cmpBlend); cmpLevel = p (ids::cmpLevel);
     pitMode = p (ids::pitMode); pitEngine = p (ids::pitEngine); pitSemis = p (ids::pitSemis); pitCents = p (ids::pitCents);
-    pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
+    pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
+    pitKey = p (ids::pitKey); pitScale = p (ids::pitScale); pitInterval = p (ids::pitInterval);
     wahMode = p (ids::wahMode); wahPos = p (ids::wahPos); wahSens = p (ids::wahSens); wahRate = p (ids::wahRate);
     wahQ = p (ids::wahQ); wahMix = p (ids::wahMix);
     matchAmount = p (ids::matchAmount); matchLevel = p (ids::matchLevel);
     spcMode = p (ids::spcMode); spcSens = p (ids::spcSens); spcRise = p (ids::spcRise); spcAttack = p (ids::spcAttack);
     spcTone = p (ids::spcTone); spcGlide = p (ids::spcGlide); spcWow = p (ids::spcWow); spcFlutter = p (ids::spcFlutter);
-    spcAge = p (ids::spcAge); spcNoise = p (ids::spcNoise); spcMix = p (ids::spcMix); spcLevel = p (ids::spcLevel);
+    spcAge = p (ids::spcAge); spcNoise = p (ids::spcNoise); spcMix = p (ids::spcMix); spcLevel = p (ids::spcLevel);
+    spcBody = p (ids::spcBody); spcBuzz = p (ids::spcBuzz);
 
     for (int m = 0; m < kNumModules; ++m)
         bypass[(size_t) m] = p (bypassParamId ((ModuleId) m));
@@ -182,17 +184,19 @@ void GuitarProcessor::pushParametersToModules()
         eqs[i]->setParameters (es);
     }
     reverb.setParameters ((int) revType->load(), revDecay->load(), revPreDelay->load(), revSize->load(),
-                          revTone->load(), revMix->load());
+                          revTone->load(), revMix->load(), revShimmer->load());
     comp.setParameters (cmpSustain->load(), cmpAttack->load(), cmpBlend->load(), cmpLevel->load());
     pitch.setParameters ((int) pitMode->load(), (int) pitEngine->load(), pitSemis->load(), pitCents->load(),
-                         pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
+                         pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
+    pitch.setHarmony ((int) pitKey->load(), pitScale->load() > 0.5f, (int) pitInterval->load());
     wah.setParameters ((int) wahMode->load(), wahPos->load(), wahSens->load(), wahRate->load(), wahQ->load(), wahMix->load());
     match.setLevel (matchLevel->load());
     {
         SpecialModule::Settings s;
         s.mode = (int) spcMode->load(); s.sens = spcSens->load(); s.riseMs = spcRise->load(); s.attack = spcAttack->load();
         s.tone = spcTone->load(); s.glide = spcGlide->load(); s.wow = spcWow->load(); s.flutter = spcFlutter->load();
-        s.age = spcAge->load(); s.noise = spcNoise->load(); s.mixPct = spcMix->load(); s.levelDb = spcLevel->load();
+        s.age = spcAge->load(); s.noise = spcNoise->load(); s.mixPct = spcMix->load(); s.levelDb = spcLevel->load();
+        s.body = spcBody->load(); s.buzz = spcBuzz->load();
         special.setParameters (s);
     }
     inGainSm.setTargetValue (dbToGain (inGain->load()));

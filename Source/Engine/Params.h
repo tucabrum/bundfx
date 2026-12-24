@@ -207,7 +207,7 @@ namespace ids
     inline const juce::String matchAmount { "match_amount" };
     inline const juce::String matchLevel  { "match_level" };
 
-    // Special (Slow Gear, Defretter, Lo-fi / Tape)
+    // Special (Slow Gear, Defretter, Lo-fi / Tape, Acoustic, Sitar, Freeze)
     inline const juce::String spcOn      { "spc_on" };
     inline const juce::String spcMode    { "spc_mode" };
     inline const juce::String spcSens    { "spc_sens" };
@@ -221,6 +221,14 @@ namespace ids
     inline const juce::String spcNoise   { "spc_noise" };
     inline const juce::String spcMix     { "spc_mix" };
     inline const juce::String spcLevel   { "spc_level" };
+    inline const juce::String spcBody    { "spc_body" };
+    inline const juce::String spcBuzz    { "spc_buzz" };
+
+    // Shimmer (Reverb) e Harmonist (Pitch)
+    inline const juce::String revShimmer  { "rev_shimmer" };
+    inline const juce::String pitKey      { "pit_key" };
+    inline const juce::String pitScale    { "pit_scale" };
+    inline const juce::String pitInterval { "pit_interval" };
 
     // Propriedades de estado (nao sao parametros)
     inline const juce::Identifier chainOrder { "chainOrder" };          // formato antigo (ate 8 blocos, 3 bits cada)
@@ -357,7 +365,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     {
         auto id = [m] (const String& base) { return paramFor (m, base); };
         addBool   (id (ids::dlyOn), moduleName (m) + " on", false);
-        addChoice (id (ids::dlyMode), "Mode", { "Digital", "Analog", "Ping-Pong" }, 1);
+        addChoice (id (ids::dlyMode), "Mode", { "Digital", "Analog", "Ping-Pong", "Tape", "Reverse" }, 1);
         addFloat  (id (ids::dlyTime), "Time", skewed (20.0f, 2000.0f, 400.0f, 1.0f), time, "ms");
         addFloat  (id (ids::dlyFeedback), "Feedback", { 0.0f, 95.0f, 0.1f }, feedback, "%");
         addFloat  (id (ids::dlyMix), "Mix", pct, mix, "%");
@@ -368,7 +376,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     // Reverb
     addBool   (ids::revOn, "Reverb on", true);
-    addChoice (ids::revType, "Type", { "Room", "Hall", "Plate", "Spring" }, 1);
+    addChoice (ids::revType, "Type", { "Room", "Hall", "Plate", "Spring", "Shimmer" }, 1);
     addFloat  (ids::revDecay, "Decay", skewed (0.2f, 12.0f, 2.0f, 0.01f), 2.2f, "s");
     addFloat  (ids::revPreDelay, "Pre-delay", { 0.0f, 200.0f, 1.0f }, 20.0f, "ms");
     addFloat  (ids::revSize, "Size", knob (5), 5.0f, "");
@@ -415,7 +423,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     // Pitch (desligado por padrao)
     addBool   (ids::pitOn, "Pitch on", false);
-    addChoice (ids::pitMode, "Mode", { "Octave", "Transpose", "Detune" }, 1);
+    addChoice (ids::pitMode, "Mode", { "Octave", "Transpose", "Detune", "Harmonist" }, 1);
     addChoice (ids::pitEngine, "Engine", { "Low latency", "Quality" }, 0);
     addFloat  (ids::pitSemis, "Semitones", { -12.0f, 12.0f, 1.0f }, -1.0f, "st");
     addFloat  (ids::pitCents, "Detune", { 1.0f, 30.0f, 1.0f }, 8.0f, "cents");
@@ -445,7 +453,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     // Special: desligado (presets antigos continuam iguais)
     addBool   (ids::spcOn, "Special on", false);
-    addChoice (ids::spcMode, "Mode", { "Slow Gear", "Defretter", "Lo-fi / Tape" }, 0);
+    addChoice (ids::spcMode, "Mode", { "Slow Gear", "Defretter", "Lo-fi / Tape", "Acoustic", "Sitar", "Freeze" }, 0);
     addFloat  (ids::spcSens, "Sens", knob (5), 5.0f, "");
     addFloat  (ids::spcRise, "Rise", skewed (10.0f, 2000.0f, 300.0f, 1.0f), 300.0f, "ms");
     addFloat  (ids::spcAttack, "Attack", knob (5), 5.0f, "");
@@ -457,6 +465,14 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addFloat  (ids::spcNoise, "Noise", knob (5), 0.0f, "");
     addFloat  (ids::spcMix, "Mix", pct, 100.0f, "%");
     addFloat  (ids::spcLevel, "Level", { -12.0f, 12.0f, 0.1f }, 0.0f, "dB");
+    addFloat  (ids::spcBody, "Body", knob (5), 5.0f, "");
+    addFloat  (ids::spcBuzz, "Buzz", knob (5), 6.0f, "");
+
+    // Shimmer e Harmonist (no fim: a ordem dos parametros na DAW continua a mesma para os antigos)
+    addFloat  (ids::revShimmer, "Shimmer", knob (5), 5.0f, "");
+    addChoice (ids::pitKey, "Key", { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }, 9);
+    addChoice (ids::pitScale, "Scale", { "Major", "Minor" }, 1);
+    addChoice (ids::pitInterval, "Interval", { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down" }, 0);   // = PitchModule::intervalNames()
 
     return { p.begin(), p.end() };
 }

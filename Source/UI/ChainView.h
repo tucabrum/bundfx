@@ -76,6 +76,7 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             const int mode = (int) value (ids::pitMode);
             if (mode == 0) return value (ids::pitUp) > 1.0f && value (ids::pitSub) > 1.0f ? juce::String ("Oct -1/+1") : (value (ids::pitUp) > 1.0f ? juce::String ("Oct +1") : juce::String ("Oct -1"));
             if (mode == 1) { const int st = juce::roundToInt (value (ids::pitSemis)); return juce::String (st > 0 ? "+" : "") + juce::String (st) + " st"; }
+            if (mode == 3) return "Harm " + choiceText (ids::pitInterval) + "  " + choiceText (ids::pitKey) + (value (ids::pitScale) > 0.5f ? "m" : "");
             return "Detune " + juce::String (value (ids::pitCents), 0) + " c";
         }
         case ModuleId::wah:    return choiceText (ids::wahMode);
@@ -84,7 +85,10 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             {
                 case 0:  return "Slow Gear  " + juce::String (juce::roundToInt (value (ids::spcRise))) + " ms";
                 case 1:  return "Defretter";
-                default: return "Lo-fi  wow " + juce::String (value (ids::spcWow), 1);
+                case 2:  return "Lo-fi  wow " + juce::String (value (ids::spcWow), 1);
+                case 3:  return "Acoustic  body " + juce::String (value (ids::spcBody), 1);
+                case 4:  return "Sitar  buzz " + juce::String (value (ids::spcBuzz), 1);
+                default: return "Freeze";
             }
         case ModuleId::match:
         {

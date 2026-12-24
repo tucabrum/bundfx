@@ -276,8 +276,9 @@ private:
             const juce::String lat = "Adds about " + juce::String (juce::roundToInt (processor.getPitchLatencyMsFor (mode, engine))) + " ms. ";
             hint = mode == 0 ? lat + "Octave: adds the octave below/above to your note (levels in %). Low latency = best live; Quality = spectral, a different texture."
                  : mode == 1 ? lat + "Transpose: whole semitones (+7 = a fifth up, -12 = an octave down; -1 = Eb tuning, -2 = D tuning). Low latency = best live; Quality = spectral."
+                 : mode == 3 ? juce::String ("Harmonist: a second guitar playing in harmony, following the Key and Scale of the song (a 3rd up becomes major or minor as needed). Single notes only. Mix = harmony volume.")
                              : juce::String ("Detune: a slightly detuned copy on each side for a wide, doubled sound.");
-            if (engineBox != nullptr) engineBox->setEnabled (mode != 2);
+            if (engineBox != nullptr) engineBox->setEnabled (mode == 0 || mode == 1);
             repaint();
         }
         if (selection.kind == Selection::Kind::module && baseModule (selection.module) == ModuleId::mod)
@@ -314,13 +315,36 @@ private:
             hint = juce::String (tips[t]) + " Combine with the Distortion block to stack.";
             repaint();
         }
+        if (selection.kind == Selection::Kind::module && selection.module == ModuleId::reverb)
+        {
+            static const char* tips[] = {
+                "Room: a small space.", "Hall: a large space.", "Plate: bright and dense.", "Spring: the drippy amp tank.",
+                "Shimmer: a large hall whose tail rises an octave each time around - an organ/choir behind the guitar. Shimmer = how much. Long Decay and Mix 30-50% for ambient." };
+            const int t = juce::jlimit (0, 4, (int) processor.apvts.getRawParameterValue (ids::revType)->load());
+            hint = juce::String (tips[t]) + " Off = the tail keeps ringing.";
+            repaint();
+        }
+        if (selection.kind == Selection::Kind::module && baseModule (selection.module) == ModuleId::delay)
+        {
+            static const char* tips[] = {
+                "Digital: clean, exact repeats.", "Analog: repeats get darker and grittier (bucket brigade).",
+                "Ping-Pong: repeats bounce left and right.",
+                "Tape: a tape echo - wobbly (Modulation = wow and flutter), narrow and saturating more on every repeat. High Feedback = runaway echoes.",
+                "Reverse: every slice of Time plays backwards (the psychedelic backwards solo). Try 400-800 ms, low Feedback, Mix 40-60%." };
+            const int t = juce::jlimit (0, 4, (int) processor.apvts.getRawParameterValue (pid (ids::dlyMode))->load());
+            hint = juce::String (tips[t]) + (selection.module == ModuleId::delay2 ? " A second delay: e.g. a short slapback together with a long delay." : " Tap = click in time with the music.");
+            repaint();
+        }
         if (selection.kind == Selection::Kind::module && selection.module == ModuleId::special)
         {
             static const char* tips[] = {
                 "Slow Gear: every new note starts silent and swells in over Rise - violin-like, no pick attack. Sens = how soft a note still counts as new (raise it for light picking). Keep it before the drives.",
                 "Defretter: a fretless guitar. Attack softens the pick, Tone is the vocal \"mwah\" that opens after each note, Glide makes the note arrive from slightly below. Sens = how soft a note still counts as new.",
-                "Lo-fi / Tape: a worn tape. Wow = slow pitch wobble, Flutter = fast wobble, Age = narrower and more saturated, Noise = hiss. Mix below 100% blends the clean signal (a chorus-like shimmer)." };
-            const int t = juce::jlimit (0, 2, (int) processor.apvts.getRawParameterValue (ids::spcMode)->load());
+                "Lo-fi / Tape: a worn tape. Wow = slow pitch wobble, Flutter = fast wobble, Age = narrower and more saturated, Noise = hiss. Mix below 100% blends the clean signal (a chorus-like shimmer).",
+                "Acoustic: your electric sounds like an acoustic guitar. Body = the wooden box and low resonance, Tone = piezo sparkle. Use the neck pickup and a clean amp (or turn the Amp off).",
+                "Sitar: the buzzing bridge of a sitar follows every note. Buzz = how much, Tone = where it buzzes. Best on single notes with a clean amp.",
+                "Freeze: each new note is held forever under what you play (a pad from your guitar). Rise = crossfade to the next frozen note, Mix = pad volume. Turn the block off to stop it." };
+            const int t = juce::jlimit (0, 5, (int) processor.apvts.getRawParameterValue (ids::spcMode)->load());
             hint = tips[t];
             repaint();
         }
@@ -501,15 +525,12 @@ private:
                     tap->onClick = [this] { tapTempo(); };
                     addKnob (ids::dlyTime); addKnob (ids::dlyFeedback); addKnob (ids::dlyMix);
                     addKnob (ids::dlyTone); addKnob (ids::dlyMod);
-                    hint = m == ModuleId::delay2 ? juce::String ("A second delay with its own settings: e.g. a short slapback (80-140 ms) together with a long delay. Tap sets this one.")
-                                                 : juce::String ("Click Tap in time with the music (2 to 4 times) to set the delay time.");
                     break;
                 }
                 case ModuleId::reverb:
                     addModeBox (ids::revType);
                     addKnob (ids::revDecay); addKnob (ids::revPreDelay); addKnob (ids::revSize);
-                    addKnob (ids::revTone); addKnob (ids::revMix);
-                    hint = "Room: small space. Hall: large space. Plate: bright and dense. Spring: the drippy amp tank. Off = the tail keeps ringing.";
+                    addKnob (ids::revTone); addModeKnob (ids::revShimmer, ids::revType, { 4 }); addKnob (ids::revMix);
                     break;
                 case ModuleId::comp:
                     addKnob (ids::cmpSustain); addKnob (ids::cmpAttack); addKnob (ids::cmpBlend); addKnob (ids::cmpLevel);
@@ -541,7 +562,10 @@ private:
                     addModeKnob (ids::pitDry, ids::pitMode, { 0 });
                     addModeKnob (ids::pitSemis, ids::pitMode, { 1 });
                     addModeKnob (ids::pitCents, ids::pitMode, { 2 });
-                    addModeKnob (ids::pitMix, ids::pitMode, { 1, 2 });
+                    addModeKnob (ids::pitKey, ids::pitMode, { 3 });
+                    addModeKnob (ids::pitScale, ids::pitMode, { 3 });
+                    addModeKnob (ids::pitInterval, ids::pitMode, { 3 });
+                    addModeKnob (ids::pitMix, ids::pitMode, { 1, 2, 3 });
                     break;
                 case ModuleId::match:
                 {
@@ -564,16 +588,18 @@ private:
                 }
                 case ModuleId::special:
                     addModeBox (ids::spcMode);
-                    addModeKnob (ids::spcSens, ids::spcMode, { 0, 1 });
-                    addModeKnob (ids::spcRise, ids::spcMode, { 0 });
+                    addModeKnob (ids::spcSens, ids::spcMode, { 0, 1, 4, 5 });
+                    addModeKnob (ids::spcRise, ids::spcMode, { 0, 5 });
                     addModeKnob (ids::spcAttack, ids::spcMode, { 1 });
-                    addModeKnob (ids::spcTone, ids::spcMode, { 1 });
+                    addModeKnob (ids::spcBody, ids::spcMode, { 3 });
+                    addModeKnob (ids::spcBuzz, ids::spcMode, { 4 });
+                    addModeKnob (ids::spcTone, ids::spcMode, { 1, 3, 4 });
                     addModeKnob (ids::spcGlide, ids::spcMode, { 1 });
                     addModeKnob (ids::spcWow, ids::spcMode, { 2 });
                     addModeKnob (ids::spcFlutter, ids::spcMode, { 2 });
                     addModeKnob (ids::spcAge, ids::spcMode, { 2 });
                     addModeKnob (ids::spcNoise, ids::spcMode, { 2 });
-                    addModeKnob (ids::spcMix, ids::spcMode, { 2 });
+                    addModeKnob (ids::spcMix, ids::spcMode, { 2, 3, 4, 5 });
                     addKnob (ids::spcLevel);
                     break;
                 case ModuleId::wah:

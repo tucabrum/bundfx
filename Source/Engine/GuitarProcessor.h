@@ -193,6 +193,7 @@ public:
     float getPitchLatencyMsFor (int mode, int engine) const noexcept
     {
         if (mode == 2) return 0.0f;
+        if (mode == 3) return 13.0f;   // Harmonist: graos de 26 ms (+ ~20 ms ate a nota ser reconhecida)
         const double sr = currentSampleRate.load();
         if (engine == 1) return (float) ((sr > 60000.0 ? 4096.0 : 2048.0) * 1000.0 / sr);
         const float semis = mode == 0 ? 12.0f : std::abs (apvts.getRawParameterValue (ids::pitSemis)->load());
@@ -263,11 +264,11 @@ private:
     std::array<DelayParams, 2> dlyP {};
     std::array<ModParams, 2> modP {};
     std::array<EqParams, 2> eqP {};
-    std::atomic<float> *revType, *revDecay, *revPreDelay, *revSize, *revTone, *revMix;
+    std::atomic<float> *revType, *revDecay, *revPreDelay, *revSize, *revTone, *revMix, *revShimmer;
     std::atomic<float> *cmpSustain, *cmpAttack, *cmpBlend, *cmpLevel;
-    std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix;
+    std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix, *pitKey, *pitScale, *pitInterval;
     std::atomic<float> *wahMode, *wahPos, *wahSens, *wahRate, *wahQ, *wahMix;
-    std::atomic<float> *spcMode, *spcSens, *spcRise, *spcAttack, *spcTone, *spcGlide, *spcWow, *spcFlutter, *spcAge, *spcNoise, *spcMix, *spcLevel;
+    std::atomic<float> *spcMode, *spcSens, *spcRise, *spcAttack, *spcTone, *spcGlide, *spcWow, *spcFlutter, *spcAge, *spcNoise, *spcMix, *spcLevel, *spcBody, *spcBuzz;
     std::atomic<float> *matchAmount, *matchLevel;
     std::array<std::atomic<float>*, kNumModules> bypass {};
 

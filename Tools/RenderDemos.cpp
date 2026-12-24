@@ -588,6 +588,234 @@ static int runModuleTests (const juce::StringArray& args)
             check (quiet < -100.0f && hiss > -65.0f && hiss < -35.0f, "Lo-fi / Tape: Noise 0 = silencio (" + juce::String (quiet, 0) + " dB), Noise 10 = chiado de fita ("
                                                                       + juce::String (hiss, 1) + " dB)");
         }
+        // ---------- Acoustic, Sitar, Freeze ----------
+        {
+            auto tone = [&] (double hz, float amp, double secs)
+            {
+                juce::AudioBuffer<float> b (2, (int) (secs * sr));
+                for (int i = 0; i < b.getNumSamples(); ++i)
+                {
+                    const float v = amp * (float) std::sin (twoPi * hz * i / sr);
+                    b.setSample (0, i, v); b.setSample (1, i, v);
+                }
+                return b;
+            };
+            auto bodyTilt = [&] (float body)   // 110 Hz contra 650 Hz
+            {
+                SpecialModule::Settings s; s.mode = 3; s.body = body;
+                return win (run (s, tone (110.0, 0.1f, 1.0)), 0.5, 1.0) - win (run (s, tone (650.0, 0.1f, 1.0)), 0.5, 1.0);
+            };
+            const float thin = bodyTilt (0.0f), full = bodyTilt (10.0f);
+            SpecialModule::Settings a; a.mode = 3;
+            juce::AudioBuffer<float> d; d.makeCopyOf (di2);
+            const float lvl = gainToDb (rmsOf (run (a, d), 0, d.getNumSamples()) / diRms);
+            check (full - thin > 6.0f && full > 6.0f && std::abs (lvl) < 4.0f,
+                   "Acoustic: Body enche os graves (110 Hz contra 650 Hz: Body 0 = " + juce::String (thin, 1) + " dB, Body 10 = "
+                   + juce::String (full, 1) + " dB) e o volume fica perto do original (" + juce::String (lvl, 1) + " dB)");
+
+            auto buzzLevel = [&] (float buzz)   // energia acima de 1,5 kHz numa nota de 220 Hz (sem harmonicos)
+            {
+                SpecialModule::Settings s; s.mode = 4; s.buzz = buzz;
+                auto out = run (s, plucks (220.0));
+                Biquad hp; hp.set (Biquad::Type::highPass, sr, 1500.0f, 0.7f);
+                Biquad hp2; hp2.set (Biquad::Type::highPass, sr, 1500.0f, 0.7f);
+                juce::AudioBuffer<float> h; h.makeCopyOf (out);
+                for (int i = 0; i < h.getNumSamples(); ++i)
+                {
+                    const float y = hp2.process (hp.process (h.getSample (0, i), 0), 0);
+                    h.setSample (0, i, y); h.setSample (1, i, y);
+                }
+                return win (h, 0.3, 0.9) - win (out, 0.3, 0.9);
+            };
+            const float clean = buzzLevel (0.0f), buzzy = buzzLevel (10.0f);
+            check (clean < -40.0f && buzzy > -22.0f, "Sitar: Buzz cria o zumbido agudo (acima de 1,5 kHz, contra o total: Buzz 0 = "
+                                                       + juce::String (clean, 1) + " dB, Buzz 10 = " + juce::String (buzzy, 1) + " dB)");
+
+            // Freeze: uma nota de 0,6 s (220 Hz), silencio, outra nota (330 Hz) em 3 s
+            juce::AudioBuffer<float> fin (2, (int) (5.5 * sr));
+            fin.clear();
+            auto note = [&] (double t0, double hz)
+            {
+                for (int i = 0; i < (int) (0.6 * sr); ++i)
+                {
+                    const double t = i / sr;
+                    const float env = (float) std::min ({ 1.0, t / 0.003, (0.6 - t) / 0.005 });
+                    const float v = 0.25f * env * (float) std::sin (twoPi * hz * t);
+                    fin.setSample (0, (int) (t0 * sr) + i, v); fin.setSample (1, (int) (t0 * sr) + i, v);
+                }
+            };
+            note (0.1, 220.0); note (3.0, 330.0);
+            SpecialModule::Settings f; f.mode = 5; f.riseMs = 200.0f; f.mixPct = 100.0f;
+            const auto frozen = run (f, fin);
+            const float held = win (frozen, 1.5, 2.8) - win (fin, 0.2, 0.6);
+            const double p1 = cents (freqAt (frozen, 1.5, 2.8), 220.0), p2 = cents (freqAt (frozen, 4.3, 5.4), 330.0);
+            check (std::abs (held) < 6.0f && std::abs (p1) < 15.0 && std::abs (p2) < 15.0,
+                   "Freeze: a nota continua depois de parar (" + juce::String (held, 1) + " dB contra a nota, " + juce::String (p1, 1)
+                   + " cents) e a nota nova substitui (" + juce::String (p2, 1) + " cents de 330 Hz)");
+        }
+    }
+
+    // ---------------- Delay Tape / Reverse, Reverb Shimmer, Pitch Harmonist ----------------
+    std::cout << "\n== Delay Tape / Reverse, Shimmer, Harmonist ==\n";
+    {
+        constexpr double twoPi = juce::MathConstants<double>::twoPi;
+        auto freqAt = [&] (const juce::AudioBuffer<float>& b, int ch, double from, double to)
+        {
+            const int a = (int) (from * sr), z = (int) (to * sr);
+            double first = -1, last = -1; int count = 0;
+            for (int i = a + 1; i < z; ++i)
+            {
+                const float y0 = b.getSample (ch, i - 1), y1 = b.getSample (ch, i);
+                if (y0 < 0.0f && y1 >= 0.0f)
+                {
+                    const double pos = (i - 1) + y0 / (y0 - y1);
+                    if (first < 0) first = pos; else ++count;
+                    last = pos;
+                }
+            }
+            return count > 0 ? count * sr / (last - first) : 0.0;
+        };
+        auto cents = [] (double f, double ref) { return 1200.0 * std::log2 (f / ref); };
+        auto wetOf = [] (const juce::AudioBuffer<float>& out, const juce::AudioBuffer<float>& in)
+        {
+            juce::AudioBuffer<float> w; w.makeCopyOf (out);
+            for (int c = 0; c < w.getNumChannels(); ++c) w.addFrom (c, 0, in, c, 0, w.getNumSamples(), -1.0f);
+            return w;
+        };
+        auto runDelay = [&] (int mode, float timeMs, float fb, float mod, const juce::AudioBuffer<float>& in)
+        {
+            DelayModule d;
+            d.setParameters (mode, timeMs, fb, 100.0f, 6.0f, mod);   // antes do prepare: o tempo ja comeca certo
+            d.prepare (sr, 128);
+            d.setParameters (mode, timeMs, fb, 100.0f, 6.0f, mod);
+            juce::AudioBuffer<float> b; b.makeCopyOf (in);
+            processInBlocks (d, b);
+            return wetOf (b, in);
+        };
+        // Tape: o eco oscila de afinacao (Modulation 10 contra 0)
+        {
+            juce::AudioBuffer<float> s (2, (int) (4.0 * sr));
+            for (int i = 0; i < s.getNumSamples(); ++i) { const float v = 0.2f * (float) std::sin (twoPi * 440.0 * i / sr); s.setSample (0, i, v); s.setSample (1, i, v); }
+            auto spread = [&] (const juce::AudioBuffer<float>& b)
+            {
+                double lo = 1e9, hi = -1e9;
+                for (double t = 1.0; t < 3.9; t += 0.05)
+                {
+                    const double c = cents (freqAt (b, 0, t, t + 0.05), 440.0);
+                    lo = std::min (lo, c); hi = std::max (hi, c);
+                }
+                return hi - lo;
+            };
+            const double wob = spread (runDelay (3, 300.0f, 0.0f, 10.0f, s)), flat = spread (runDelay (3, 300.0f, 0.0f, 0.0f, s));
+            check (wob > 8.0 && flat < 1.5, "Delay Tape: o eco oscila de afinacao (Modulation 10 = " + juce::String (wob, 1)
+                                            + " cents de variacao, 0 = " + juce::String (flat, 1) + ")");
+        }
+        // Reverse: numa varredura que sobe, o eco desce dentro de cada trecho (no Digital, sobe)
+        {
+            juce::AudioBuffer<float> sw (2, (int) (3.5 * sr));
+            double ph = 0.0;
+            for (int i = 0; i < sw.getNumSamples(); ++i)
+            {
+                ph += twoPi * 200.0 * std::pow (5.0, (i / sr) / 3.5) / sr;
+                const float v = 0.2f * (float) std::sin (ph);
+                sw.setSample (0, i, v); sw.setSample (1, i, v);
+            }
+            const double T = 0.5;
+            auto trend = [&] (const juce::AudioBuffer<float>& w, bool chunks)
+            {
+                double sum = 0.0; int n = 0;
+                for (int k = 2; k <= 5; ++k)
+                {
+                    const double t0 = chunks ? k * T : 0.6 + 0.5 * k;
+                    sum += cents (freqAt (w, 0, t0 + 0.55 * T, t0 + 0.65 * T), freqAt (w, 0, t0 + 0.35 * T, t0 + 0.45 * T));
+                    ++n;
+                }
+                return sum / n;
+            };
+            const double rev = trend (runDelay (4, 500.0f, 0.0f, 0.0f, sw), true), fwd = trend (runDelay (0, 500.0f, 0.0f, 0.0f, sw), false);
+            check (rev < -40.0 && fwd > 40.0, "Delay Reverse: o eco toca de tras para frente (varredura que sobe: Reverse "
+                                              + juce::String (rev, 0) + " cents em 50 ms, Digital +" + juce::String (fwd, 0) + ")");
+            juce::AudioBuffer<float> sil (2, (int) (3.0 * sr)); sil.clear();
+            for (int i = 0; i < (int) (0.3 * sr); ++i) { const float v = 0.3f * (float) std::sin (twoPi * 330.0 * i / sr); sil.setSample (0, i, v); sil.setSample (1, i, v); }
+            const auto fbw = runDelay (4, 400.0f, 60.0f, 0.0f, sil);
+            const float tail = gainToDb (rmsOf (fbw, (int) (2.5 * sr), (int) (0.5 * sr)));
+            check (std::isfinite (tail) && tail < -15.0f, "Delay Reverse com Feedback 60%: as repeticoes morrem (" + juce::String (tail, 1) + " dB em 2,5 s)");
+        }
+        // Shimmer: a cauda sobe de oitava e nao dispara
+        {
+            juce::AudioBuffer<float> burst (2, (int) (13.0 * sr)); burst.clear();
+            for (int i = 0; i < (int) (0.3 * sr); ++i) { const float v = 0.3f * (float) std::sin (twoPi * 220.0 * i / sr); burst.setSample (0, i, v); burst.setSample (1, i, v); }
+            auto runRev = [&] (int type, float shimmer, float decay)
+            {
+                ReverbModule r;
+                r.prepare (sr, 128);
+                r.setParameters (type, decay, 10.0f, 5.0f, 6.0f, 100.0f, shimmer);
+                r.reset();
+                juce::AudioBuffer<float> b; b.makeCopyOf (burst);
+                processInBlocks (r, b);
+                return wetOf (b, burst);
+            };
+            auto band = [&] (const juce::AudioBuffer<float>& w, float hz, double from, double to)
+            {
+                Biquad a, c; a.set (Biquad::Type::bandPass, sr, hz, 3.0f); c.set (Biquad::Type::bandPass, sr, hz, 3.0f);
+                juce::AudioBuffer<float> f (1, w.getNumSamples());
+                for (int i = 0; i < w.getNumSamples(); ++i) f.setSample (0, i, c.process (a.process (w.getSample (0, i), 0), 0));
+                return gainToDb (rmsOf (f, (int) (from * sr), (int) ((to - from) * sr)));
+            };
+            auto octaves = [&] (const juce::AudioBuffer<float>& w) { return band (w, 880.0f, 1.0f, 3.0f) - band (w, 220.0f, 1.0f, 3.0f); };
+            const float hall = octaves (runRev (1, 0.0f, 4.0f)), shim = octaves (runRev (4, 10.0f, 4.0f));
+            const auto longTail = runRev (4, 10.0f, 12.0f);
+            const float early = gainToDb (rmsOf (longTail, (int) (1.0 * sr), (int) sr)), late = gainToDb (rmsOf (longTail, (int) (11.0 * sr), (int) sr));
+            check (shim - hall > 6.0f, "Shimmer: a cauda sobe de oitava (880 Hz contra 220 Hz na cauda: Hall " + juce::String (hall, 1)
+                                       + " dB, Shimmer 10 " + juce::String (shim, 1) + " dB)");
+            check (std::isfinite (late) && late < early - 6.0f, "Shimmer 10 com Decay 12 s nao dispara (cauda em 1 s: " + juce::String (early, 1)
+                                                                + " dB, em 11 s: " + juce::String (late, 1) + " dB)");
+        }
+        // Harmonist: terca diatonica em La menor e em Do maior
+        {
+            auto harm = [&] (double hz, int key, bool minor, int interval, double& detected)
+            {
+                juce::AudioBuffer<float> s (2, (int) (1.0 * sr));
+                for (int i = 0; i < s.getNumSamples(); ++i)
+                {
+                    // nota com harmonicos, como uma corda
+                    const double t = i / sr;
+                    const float v = 0.2f * (float) (std::sin (twoPi * hz * t) + 0.5 * std::sin (twoPi * 2 * hz * t) + 0.3 * std::sin (twoPi * 3 * hz * t));
+                    s.setSample (0, i, v); s.setSample (1, i, v);
+                }
+                PitchModule p;
+                p.prepare (sr, 128);
+                p.setParameters (3, 0, 0.0f, 8.0f, 0.0f, 0.0f, 100.0f, 100.0f);
+                p.setHarmony (key, minor, interval);
+                p.reset();
+                juce::AudioBuffer<float> b; b.makeCopyOf (s);
+                processInBlocks (p, b);
+                detected = p.getDetectedMidi();
+                // a segunda voz: saida * raiz(2) - original
+                juce::AudioBuffer<float> w; w.makeCopyOf (b);
+                w.applyGain (std::sqrt (2.0f));
+                for (int c = 0; c < 2; ++c) w.addFrom (c, 0, s, c, 0, w.getNumSamples(), -1.0f);
+                return std::make_pair (p.getHarmonySemis(), cents (freqAt (w, 0, 0.5, 0.95), hz));
+            };
+            juce::String detail;
+            bool ok = true;
+            struct Case { double hz; int key; bool minor; int interval; float expect; const char* name; };
+            const Case cases[] = { { 440.0, 9, true, 0, 3.0f, "A4 em La menor, 3a acima = C" },
+                                   { 523.25, 9, true, 0, 4.0f, "C5 em La menor, 3a acima = E" },
+                                   { 329.63, 0, false, 0, 3.0f, "E4 em Do maior, 3a acima = G" },
+                                   { 110.0, 9, true, 2, 7.0f, "A2 em La menor, 5a acima = E" },
+                                   { 196.0, 0, false, 5, -3.0f, "G3 em Do maior, 3a abaixo = E" } };
+            for (const auto& c : cases)
+            {
+                double midi = 0.0;
+                const auto [semis, measured] = harm (c.hz, c.key, c.minor, c.interval, midi);
+                const double expectMidi = 69.0 + 12.0 * std::log2 (c.hz / 440.0);
+                const bool good = std::abs (semis - c.expect) < 0.05f && std::abs (midi - expectMidi) < 0.3 && std::abs (measured - 100.0 * c.expect) < 25.0;
+                ok = ok && good;
+                detail << c.name << ": " << juce::String (semis, 2) << " st, ouvido " << juce::String (measured / 100.0, 2) << (good ? "; " : " (ERRADO); ");
+            }
+            check (ok, "Harmonist: " + detail);
+        }
     }
 
     // ---------------- Overdrive e Distortion ----------------
@@ -2746,8 +2974,10 @@ static int runPracticeTests (const juce::StringArray& args)
             };
             juce::String counts;
             bool ok = true;
-            const int expected[] = { 3, 5, 6 };   // Sens/Rise/Level; Sens/Attack/Tone/Glide/Level; Wow/Flutter/Age/Noise/Mix/Level
-            for (int m = 0; m < 3; ++m)
+            // Sens/Rise/Level; Sens/Attack/Tone/Glide/Level; Wow/Flutter/Age/Noise/Mix/Level;
+            // Body/Tone/Mix/Level; Sens/Buzz/Tone/Mix/Level; Sens/Rise/Mix/Level
+            const int expected[] = { 3, 5, 6, 4, 5, 4 };
+            for (int m = 0; m < 6; ++m)
             {
                 modeParam->setValueNotifyingHost (modeParam->convertTo0to1 ((float) m));
                 panel.show (sel);
