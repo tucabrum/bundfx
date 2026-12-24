@@ -1843,7 +1843,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 31;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead
+    constexpr int kFactoryVersion = 32;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -1903,6 +1903,12 @@ namespace
             { "67 Billie Choppy", "sc:neck" },            { "68 Ring of Pasta", "sc:neck" },
             { "69 Tea Among Shrubs", "sc:neck+middle" },  { "70 Steven", "sc:neck" },
             { "71 Plum", "sc:neck" },
+            { "72 Paint It Back", "sc:bridge" },          { "73 Are You Inexperienced", "sc:neck" },
+            { "74 With or Without Shoe", "any:neck" },    { "75 The Toys Are Back in Town", "hb:neck" },
+            { "76 The Snooper", "hb:bridge" },            { "77 Wonderwool", "any:neck" },
+            { "78 Fish You Were Here", "any:neck" },      { "79 Hoppy Pollo", "any:neck" },
+            { "80 Rock This Gown", "any:bridge;hollow body" },
+            { "81 Master of Muppets", "hb:bridge" },
         };
         return list;
     }
@@ -2625,6 +2631,100 @@ namespace
                 { "mod_on", 1 }, { "mod_mode", 0 }, { "mod_rate", 0.5f }, { "mod_depth", 6.0f }, { "mod_mix", 45 },
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 480 }, { "dly_feedback", 35 }, { "dly_mix", 22 },
                 { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.5f }, { "rev_mix", 30 } }, std, 29 },
+            // ---- v32: efeitos novos em destaque (sitar, reverse, shimmer, harmonist, violao, freeze, fita, Mark Lead) ----
+            // Citara: o zumbido da ponte sobre um limpo seco, como na gravacao de 1966.
+            { "72 Paint It Back", {
+                { "out_level", -8.2f },
+                { "spc_on", 1 }, { "spc_mode", 4 }, { "spc_buzz", 6.5f }, { "spc_tone", 5.5f }, { "spc_mix", 100 },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 32 },
+            // Psicodelia de 1967: fuzz num Marshall e a fita ao contrario.
+            { "73 Are You Inexperienced", {
+                { "out_level", -9.5f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 6.0f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 4 }, { "dly_time", 600 }, { "dly_feedback", 30 }, { "dly_mix", 40 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 14 } }, std, 32 },
+            // Sustain infinito: notas entrando sem ataque, eco pontuado e reverb que sobe uma oitava.
+            { "74 With or Without Shoe", {
+                { "out_level", -2.5f },
+                { "spc_on", 1 }, { "spc_mode", 0 }, { "spc_sens", 5.0f }, { "spc_rise", 600.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 7.0f },
+                { "amp_presence", 7.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 9500.0f }, { "cab_micpos", 25.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 450 }, { "dly_feedback", 40 }, { "dly_mix", 25 },
+                { "rev_on", 1 }, { "rev_type", 4 }, { "rev_decay", 6.0f }, { "rev_shimmer", 6.0f }, { "rev_mix", 35 } }, std, 32 },
+            // Guitarras gemeas em tercas: Les Paul num Plexi e o harmonizador na escala de La maior.
+            { "75 The Toys Are Back in Town", {
+                { "out_level", -7.4f },
+                { "pit_on", 1 }, { "pit_mode", 3 }, { "pit_key", 9 }, { "pit_scale", 0 }, { "pit_interval", 0 },
+                { "pit_dry", 100 }, { "pit_mix", 80 },
+                { "amp_channel", 8 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 350 }, { "dly_feedback", 20 }, { "dly_mix", 12 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.6f }, { "rev_mix", 12 } }, std, 32 },
+            // Metal britanico galopante: harmonia em tercas em Mi menor, boost num Marshall dos anos 80.
+            { "76 The Snooper", {
+                { "out_level", -6.8f }, { "gate_thresh", -55.0f },
+                { "pit_on", 1 }, { "pit_mode", 3 }, { "pit_key", 4 }, { "pit_scale", 1 }, { "pit_interval", 0 },
+                { "pit_dry", 100 }, { "pit_mix", 80 },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.5f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 9 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 7.5f }, { "amp_treble", 5.0f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 20 }, { "dly_mix", 10 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.6f }, { "rev_mix", 10 } }, std, 32 },
+            // Violao de batida dos anos 90: simulador de violao, compressor e pouca sala.
+            { "77 Wonderwool", {
+                { "out_level", -1.8f },
+                { "cmp_on", 1 }, { "cmp_sustain", 4.0f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "spc_on", 1 }, { "spc_mode", 3 }, { "spc_body", 6.0f }, { "spc_tone", 5.5f }, { "spc_mix", 100 },
+                { "amp_channel", 0 }, { "amp_gain", 3.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 10000.0f }, { "cab_micpos", 25.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 12 } }, std, 32 },
+            // Violao da intro famosa (e o mesmo violao no solo): corpo cheio, brilho de corda e hall curto.
+            { "78 Fish You Were Here", {
+                { "out_level", -2.5f },
+                { "cmp_on", 1 }, { "cmp_sustain", 3.5f }, { "cmp_attack", 10.0f }, { "cmp_blend", 50 },
+                { "spc_on", 1 }, { "spc_mode", 3 }, { "spc_body", 7.0f }, { "spc_tone", 6.0f }, { "spc_mix", 100 },
+                { "amp_channel", 0 }, { "amp_gain", 3.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 10000.0f }, { "cab_micpos", 25.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 1.6f }, { "rev_mix", 16 } }, std, 32 },
+            // Pos-rock islandes: cada nota congela e vira um colchao; shimmer por cima.
+            { "79 Hoppy Pollo", {
+                { "out_level", -10.5f },
+                { "spc_on", 1 }, { "spc_mode", 5 }, { "spc_rise", 800.0f }, { "spc_mix", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 500 }, { "dly_feedback", 35 }, { "dly_mix", 20 },
+                { "rev_on", 1 }, { "rev_type", 4 }, { "rev_decay", 7.0f }, { "rev_shimmer", 5.0f }, { "rev_mix", 40 } }, std, 32 },
+            // Rockabilly: Gretsch num tweed quase quebrando e o slapback de fita.
+            { "80 Rock This Gown", {
+                { "out_level", -9.8f },
+                { "amp_channel", 4 }, { "amp_gain", 5.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 3 }, { "dly_time", 110 }, { "dly_feedback", 15 }, { "dly_mix", 28 },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 1.4f }, { "rev_mix", 14 } }, std, 32 },
+            // Thrash de 1986: Mark Lead com boost, gate apertado; no solo, mais ganho e delay.
+            { "81 Master of Muppets", {
+                { "out_level", -7.3f }, { "gate_thresh", -50.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 12 }, { "amp_gain", 7.0f }, { "amp_bass", 4.0f }, { "amp_mid", 5.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 0 }, { "dly_mode", 0 }, { "dly_time", 400 }, { "dly_feedback", 25 }, { "dly_mix", 15 },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 6 } }, std, 32,
+              { { "Riff", {} },
+                { "Solo", { { "amp_gain", 8.0f }, { "dly_on", 1 }, { "out_level", -5.5f } } } } },
         };
     }
 }
