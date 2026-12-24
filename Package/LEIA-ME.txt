@@ -1,7 +1,7 @@
 BundFx 0.7 - pedaleira de guitarra para Windows
 ================================================
 
-Jeito mais facil: rode BundFx-0.10.0-Setup.exe (instala o app, atalhos e, se quiser, o plugin VST3).
+Jeito mais facil: rode BundFx-0.11.0-Setup.exe (instala o app, atalhos e, se quiser, o plugin VST3).
 
 Versao portatil (este .zip):
 1. Descompacte esta pasta em algum lugar seu (nao rode de dentro do .zip).
