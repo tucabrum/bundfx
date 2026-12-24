@@ -1,0 +1,9 @@
+﻿# saidas do build e do pacote
+dist/
+build/
+out/
+.vs/
+*.user
+# arquivos do sistema
+desktop.ini
+Thumbs.db
