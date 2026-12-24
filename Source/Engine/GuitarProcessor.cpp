@@ -1825,7 +1825,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 27;
+    constexpr int kFactoryVersion = 28;   // v28: pop punk e Arctic Monkeys, 52-61
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -1872,6 +1872,13 @@ namespace
             { "47 Sultans of Swine", "sc:neck+middle;fingers, no pick" },
             { "48 Iron Pan", "hb:bridge" },              { "49 Cowboys from Shell", "hb:bridge" },
             { "50 Samba Pa Tea", "hb:neck" },            { "51 Plug In Gravy", "hb:bridge" },
+            { "52 All the Small Strings", "hb:bridge" },  { "53 Shelf Esteem", "hb:bridge" },
+            { "54 Misery Busyness", "hb:bridge" },        { "55 Sugar, We're Goin' Brown", "hb:bridge" },
+            { "56 Welcome to the Black Charade", "hb:bridge", { { "Intro", "hb:neck" }, { "Solo", "hb:neck" } } },
+            { "57 I Bet You Look Good on the Dance Flour", "sc:bridge" },
+            { "58 506", "any:neck", { { "Climax", "any:bridge" } } },
+            { "59 Frying Lightning", "any:neck" },         { "60 R U Wine", "any:bridge" },
+            { "61 Tranquility Bass Hotel", "sc:neck" },
         };
         return list;
     }
@@ -2382,6 +2389,97 @@ namespace
                 { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
                 { "eq_on", 1 }, { "eq_highmid", 2.0f },
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 27 },
+            // ---- v28: pop punk e as fases do Arctic Monkeys ----
+            // Pop punk californiano: humbucker unico na ponte, Marshall com boost, medio na frente.
+            { "52 All the Small Strings", {
+                { "out_level", -7.5f }, { "gate_thresh", -55.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, std, 28 },
+            // Punk dos anos 90: verso contido, refrao com tudo.
+            { "53 Shelf Esteem", {
+                { "out_level", -8.9f }, { "gate_thresh", -55.0f },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, std, 28,
+              { { "Verse", {} },
+                { "Chorus", { { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "out_level", -7.5f } } } } },
+            // Pop punk dos anos 2000: apertado e brilhante, boost na frente.
+            { "54 Misery Busyness", {
+                { "out_level", -8.2f }, { "gate_thresh", -52.0f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 1.5f }, { "od_tone", 6.5f }, { "od_level", 6.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_lowcut", 90.0f }, { "eq_highmid", 1.5f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 28 },
+            // Les Paul num Mesa: grave cheio e medio um pouco cavado.
+            { "55 Sugar, We're Goin' Brown", {
+                { "out_level", -6.9f }, { "gate_thresh", -55.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 6.0f }, { "amp_mid", 5.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_mid", -1.5f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, std, 28 },
+            // Emo de opera rock: intro limpa e solene, a marcha pesada e o solo com delay.
+            { "56 Welcome to the Black Charade", {
+                { "out_level", -7.5f }, { "gate_thresh", -80.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 6.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 0 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 30 }, { "dly_mix", 18 },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.5f }, { "rev_mix", 25 } }, std, 28,
+              { { "Intro", {} },
+                { "March", { { "amp_channel", 2 }, { "amp_gain", 7.5f }, { "gate_thresh", -55.0f }, { "rev_decay", 1.6f },
+                             { "rev_mix", 12 }, { "out_level", -9.0f } } },
+                { "Solo", { { "amp_channel", 2 }, { "amp_gain", 8.0f }, { "gate_thresh", -55.0f }, { "rev_decay", 1.6f },
+                            { "rev_mix", 12 }, { "dly_on", 1 }, { "out_level", -6.6f } } } } },
+            // Arctic Monkeys 2006: Strat na ponte num Marshall pouco saturado, brilhante e seco.
+            { "57 I Bet You Look Good on the Dance Flour", {
+                { "out_level", -11.3f },
+                { "amp_channel", 1 }, { "amp_gain", 5.5f }, { "amp_bass", 4.0f }, { "amp_mid", 6.0f }, { "amp_treble", 7.0f },
+                { "amp_presence", 6.5f }, { "amp_master", 6.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 28 },
+            // Arctic Monkeys 2007: intro limpa com mola e o final explodindo no fuzz.
+            { "58 506", {
+                { "out_level", -6.8f },
+                { "drv_on", 0 }, { "drv_type", 3 }, { "drv_gain", 6.5f }, { "drv_tone", 5.5f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.0f }, { "rev_mix", 22 } }, fuzzFirst, 28,
+              { { "Intro", {} },
+                { "Climax", { { "drv_on", 1 }, { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "rev_mix", 14 },
+                              { "out_level", -10.7f } } } } },
+            // Arctic Monkeys 2009 (fase do deserto): fuzz escuro, mola e um eco curto.
+            { "59 Frying Lightning", {
+                { "out_level", -12.5f },
+                { "drv_on", 1 }, { "drv_type", 2 }, { "drv_gain", 6.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 0 }, { "amp_gain", 5.5f }, { "amp_bass", 6.0f }, { "amp_mid", 6.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 35.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 300 }, { "dly_feedback", 20 }, { "dly_mix", 12 },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.0f }, { "rev_mix", 22 } }, fuzzFirst, 28 },
+            // Arctic Monkeys 2012: fuzz com oitava e o riff grande.
+            { "60 R U Wine", {
+                { "out_level", -10.3f }, { "gate_thresh", -52.0f },
+                { "drv_on", 1 }, { "drv_type", 6 }, { "drv_gain", 7.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 5.5f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 10 } }, fuzzFirst, 28 },
+            // Arctic Monkeys 2018: limpo vintage e quente, tremolo leve e placa.
+            { "61 Tranquility Bass Hotel", {
+                { "out_level", -3.5f },
+                { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.0f }, { "amp_treble", 5.0f },
+                { "amp_presence", 4.5f }, { "amp_master", 6.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 80.0f }, { "cab_highcut", 6500.0f }, { "cab_micpos", 35.0f },
+                { "mod_on", 1 }, { "mod_mode", 2 }, { "mod_rate", 4.0f }, { "mod_depth", 3.0f }, { "mod_mix", 30 },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.2f }, { "rev_mix", 22 } }, std, 28 },
         };
     }
 }
