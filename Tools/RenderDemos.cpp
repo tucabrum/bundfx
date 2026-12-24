@@ -1962,6 +1962,17 @@ static int runPracticeTests (const juce::StringArray& args)
         }
         const auto badIds = pm.unknownFactoryParamIds();
         check (badIds.isEmpty(), "Presets de fabrica so usam parametros que existem" + (badIds.isEmpty() ? juce::String() : ": " + badIds.joinIntoString (", ")));
+        {
+            // ordem escrita com blocos de menos (como um preset de fabrica antigo): vira uma ordem completa
+            GuitarProcessor tmp;
+            ChainOrder shortOrder {};
+            const ModuleId fourteen[] = { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::drive, ModuleId::od, ModuleId::eq2, ModuleId::amp,
+                                          ModuleId::cab, ModuleId::eq, ModuleId::mod, ModuleId::mod2, ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
+            for (size_t i = 0; i < shortOrder.size(); ++i) shortOrder[i] = i < 14 ? fourteen[i] : ModuleId::drive;
+            tmp.setOrder (shortOrder);
+            const auto txt = GuitarProcessor::orderToString (tmp.getOrder());
+            check (txt == "pit,cmp,wah,drv,od,eq2,amp,cab,match,eq,mod,mod2,dly,dly2,rev", "Ordem com um bloco a menos e repetido vira completa: " + txt);
+        }
 
         // troca sem corte: nota continua soando durante a troca de cena (troca de preset abaixa o volume por alguns ms)
         const double rate = 48000.0;

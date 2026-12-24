@@ -570,8 +570,15 @@ ChainOrder GuitarProcessor::orderFromString (const juce::String& s)
 
 ChainOrder GuitarProcessor::getOrder() const { return unpackOrder (packedOrder.load()); }
 
-void GuitarProcessor::setOrder (const ChainOrder& o)
+void GuitarProcessor::setOrder (const ChainOrder& requested)
 {
+    // uma lista escrita a mao com blocos de menos (ou repetidos) vira uma ordem valida:
+    // tira os repetidos e poe os que faltam nos lugares padrao
+    std::vector<ModuleId> unique;
+    for (const auto m : requested)
+        if ((int) m >= 0 && (int) m < kNumModules && std::find (unique.begin(), unique.end(), m) == unique.end())
+            unique.push_back (m);
+    const auto o = completeOrder (unique);
     packedOrder = packOrder (o);
     apvts.state.setProperty (ids::chainOrderList, orderToString (o), nullptr);
 }
@@ -1698,7 +1705,7 @@ namespace
         const ChainOrder std = kDefaultOrder;
         // fuzz antes do overdrive (como nos pedais de verdade: o fuzz quer a guitarra direto)
         const ChainOrder fuzzFirst { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::drive, ModuleId::od, ModuleId::eq2,
-                                     ModuleId::amp, ModuleId::cab, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
+                                     ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
                                      ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
         return {
             { "01 Crystal Clean", {
@@ -1897,6 +1904,7 @@ namespace
                               { "amp_mid", 5.5f }, { "amp_treble", 6.5f }, { "amp_presence", 5.5f }, { "amp_master", 5.5f },
                               { "cab_model", 1 }, { "cab_highcut", 9000.0f }, { "eq_on", 0 }, { "mod_on", 1 },
                               { "dly_mix", 12 }, { "dly2_on", 0 }, { "rev_mix", 16 }, { "out_level", -4.0f } } } } },
+
         };
     }
 }
@@ -1980,6 +1988,8 @@ void PresetManager::restoreFactoryPresets (bool onlyOutdated, bool recreateDelet
         processor.selectScene (0);
         processor.apvts.state.setProperty (ids::cabIrPath, juce::String(), nullptr);
         processor.apvts.state.setProperty (ids::ampCapturePath, juce::String(), nullptr);
+        processor.apvts.state.removeProperty (ids::matchCurve, nullptr);   // nao herda a curva do preset aberto
+        processor.apvts.state.removeProperty (ids::matchInfo, nullptr);
 
         auto xml = processor.createStateXml();
         xml->setAttribute ("presetName", fp.name);
