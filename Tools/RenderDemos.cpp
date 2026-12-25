@@ -2408,7 +2408,7 @@ static int runPracticeTests (const juce::StringArray& args)
             detail << v.a << (r ? " > " : " <= ") << v.b << "  ";
         }
         check (ok, detail.trim());
-        check (UpdateChecker::currentVersion() == "0.14.0", "versao deste build: " + UpdateChecker::currentVersion()
+        check (UpdateChecker::currentVersion() == "0.15.0", "versao deste build: " + UpdateChecker::currentVersion()
                                                              + (UpdateChecker::isConfigured() ? ", repositorio " + UpdateChecker::repo() : ", repositorio ainda nao configurado"));
     }
 
