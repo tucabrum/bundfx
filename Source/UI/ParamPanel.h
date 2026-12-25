@@ -235,9 +235,21 @@ private:
     }
 
     /** Knob que so aparece em alguns modos do bloco (indices da lista de escolhas do parametro modeId). */
+    /** Harmonist: Key e Scale apagados quando o intervalo nao depende do tom (fixos e oitavas). */
+    void updateHarmonyKeyKnobs()
+    {
+        const bool needsKey = ! PitchModule::intervalIgnoresKey ((int) processor.apvts.getRawParameterValue (ids::pitInterval)->load());
+        for (auto& mk : modeKnobs)
+            if ((mk.id == ids::pitKey || mk.id == ids::pitScale) && mk.knob->isEnabled() != needsKey)
+            {
+                mk.knob->setEnabled (needsKey);
+                mk.knob->setAlpha (needsKey ? 1.0f : 0.35f);
+            }
+    }
+
     void addModeKnob (const juce::String& id, const juce::String& modeId, std::initializer_list<int> modes)
     {
-        modeKnobs.push_back ({ addKnob (id), pid (modeId), std::vector<int> (modes) });
+        modeKnobs.push_back ({ addKnob (id), pid (modeId), std::vector<int> (modes), pid (id) });
     }
 
     void addEngineBox (const juce::String& id)
@@ -276,9 +288,11 @@ private:
             const juce::String lat = "Adds about " + juce::String (juce::roundToInt (processor.getPitchLatencyMsFor (mode, engine))) + " ms. ";
             hint = mode == 0 ? lat + "Octave: adds the octave below/above to your note (levels in %). Low latency = best live; Quality = spectral, a different texture."
                  : mode == 1 ? lat + "Transpose: whole semitones (+7 = a fifth up, -12 = an octave down; -1 = Eb tuning, -2 = D tuning). Low latency = best live; Quality = spectral."
-                 : mode == 3 ? juce::String ("Harmonist: a second guitar playing in harmony, following the Key and Scale of the song (a 3rd up becomes major or minor as needed). Single notes only. Mix = harmony volume.")
+                 : mode == 3 ? juce::String ("Harmonist: a second guitar playing in harmony, following the Key and Scale of the song (a 3rd up becomes major or minor as needed). "
+                                             "The \"any key\" intervals and the octaves stay the same in every key, so Key and Scale don't matter. Single notes only. Mix = harmony volume.")
                              : juce::String ("Detune: a slightly detuned copy on each side for a wide, doubled sound.");
             if (engineBox != nullptr) engineBox->setEnabled (mode == 0 || mode == 1);
+            updateHarmonyKeyKnobs();
             repaint();
         }
         if (selection.kind == Selection::Kind::module && baseModule (selection.module) == ModuleId::mod)
@@ -788,6 +802,7 @@ private:
             return;
         }
         if (selection.kind != Selection::Kind::module) return;
+        if (selection.module == ModuleId::pitch) { updateHarmonyKeyKnobs(); return; }
         if (selection.module == ModuleId::match)
         {
             const auto h = matchHint();
@@ -1043,7 +1058,7 @@ private:
     juce::OwnedArray<Knob> knobs;
     Knob* modMixKnob = nullptr;
     juce::TextButton* modTap = nullptr;
-    struct ModeKnob { Knob* knob; juce::String modeId; std::vector<int> modes; };
+    struct ModeKnob { Knob* knob; juce::String modeId; std::vector<int> modes; juce::String id; };
     std::vector<ModeKnob> modeKnobs;
     std::unique_ptr<juce::ComboBox> engineBox;
     std::unique_ptr<APVTS::ComboBoxAttachment> engineAttachment;

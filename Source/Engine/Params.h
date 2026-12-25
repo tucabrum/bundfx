@@ -472,7 +472,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addFloat  (ids::revShimmer, "Shimmer", knob (5), 5.0f, "");
     addChoice (ids::pitKey, "Key", { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }, 9);
     addChoice (ids::pitScale, "Scale", { "Major", "Minor" }, 1);
-    addChoice (ids::pitInterval, "Interval", { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down" }, 0);   // = PitchModule::intervalNames()
+    addChoice (ids::pitInterval, "Interval", { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down",
+                                                  "5th up (any key)", "4th up (any key)", "4th down (any key)", "Octave down" }, 0);   // = PitchModule::intervalNames()
 
     return { p.begin(), p.end() };
 }

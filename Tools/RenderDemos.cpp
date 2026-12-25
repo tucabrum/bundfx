@@ -804,7 +804,12 @@ static int runModuleTests (const juce::StringArray& args)
                                    { 523.25, 9, true, 0, 4.0f, "C5 em La menor, 3a acima = E" },
                                    { 329.63, 0, false, 0, 3.0f, "E4 em Do maior, 3a acima = G" },
                                    { 110.0, 9, true, 2, 7.0f, "A2 em La menor, 5a acima = E" },
-                                   { 196.0, 0, false, 5, -3.0f, "G3 em Do maior, 3a abaixo = E" } };
+                                   { 196.0, 0, false, 5, -3.0f, "G3 em Do maior, 3a abaixo = E" },
+                                   // intervalos fixos: iguais em qualquer tom, mesmo com a nota fora da escala
+                                   { 277.18, 0, false, 8, 7.0f, "C#4 (fora de Do maior), 5a fixa = G#" },
+                                   { 185.0, 0, false, 9, 5.0f, "F#3 (fora de Do maior), 4a fixa acima = B" },
+                                   { 311.13, 9, true, 10, -5.0f, "Eb4 (fora de La menor), 4a fixa abaixo = Bb" },
+                                   { 220.0, 0, false, 11, -12.0f, "A3, oitava abaixo = A2" } };
             for (const auto& c : cases)
             {
                 double midi = 0.0;
@@ -2994,6 +2999,49 @@ static int runPracticeTests (const juce::StringArray& args)
             }
             check (ok, "painel do Special: knobs de cada modo (" + counts + ")");
             modeParam->setValueNotifyingHost (modeParam->convertTo0to1 (0.0f));
+        }
+        {
+            // Harmonist: Key e Scale apagados nos intervalos que valem em qualquer tom; o palco mostra o tom
+            auto* modeParam = proc.apvts.getParameter (ids::pitMode);
+            auto* ivParam = proc.apvts.getParameter (ids::pitInterval);
+            auto setP = [] (juce::RangedAudioParameter* p, float v) { p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+            const float oldMode = proc.apvts.getRawParameterValue (ids::pitMode)->load();
+            setP (modeParam, 3.0f);
+            ParamPanel panel (proc);
+            Selection sel; sel.kind = Selection::Kind::module; sel.module = ModuleId::pitch;
+            panel.setSize (1100, 470);
+            auto enabledSliders = [&panel]
+            {
+                int n = 0;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    for (auto* ch : c.getChildren())
+                    {
+                        if (! ch->isVisible()) continue;
+                        if (auto* s = dynamic_cast<juce::Slider*> (ch)) { if (s->isEnabled()) ++n; }
+                        walk (*ch);
+                    }
+                };
+                walk (panel);
+                return n;
+            };
+            StageView st (proc);
+            setP (ivParam, 0.0f);
+            panel.show (sel);
+            const int diatonic = enabledSliders();
+            const auto stageDiatonic = st.harmonyText();
+            setP (ivParam, 8.0f);
+            panel.show (sel);
+            const int fixed = enabledSliders();
+            const auto stageFixed = st.harmonyText();
+            setP (ivParam, 0.0f);
+            setP (modeParam, 1.0f);
+            const auto stageOther = st.harmonyText();
+            setP (modeParam, oldMode);
+            const bool ok = diatonic == fixed + 2 && stageDiatonic.contains ("3RD UP") && (stageDiatonic.contains (" MAJOR") || stageDiatonic.contains (" MINOR"))
+                            && stageFixed.contains ("ANY KEY") && stageFixed.contains ("5TH UP") && stageOther.isEmpty();
+            check (ok, "Harmonist na tela: knobs ativos " + juce::String (diatonic) + " no 3rd up, " + juce::String (fixed)
+                           + " no 5th up (any key); palco: \"" + stageDiatonic + "\" / \"" + stageFixed + "\"");
         }
         props.getFile().deleteFile();
     }

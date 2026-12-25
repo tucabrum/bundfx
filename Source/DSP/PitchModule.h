@@ -414,15 +414,24 @@ public:
     {
         key = juce::jlimit (0, 11, key0to11);
         minor = minorScale;
+        // 0-7: graus da escala (seguem o tom). 8-11: intervalos fixos em semitons, iguais em qualquer tom
         static constexpr int steps[] = { 2, 3, 4, 5, 7, -2, -3, -5 };
-        harmSteps = steps[juce::jlimit (0, 7, intervalIndex)];
+        static constexpr int fixedSemis[] = { 7, 5, -5, -12 };
+        const int idx = juce::jlimit (0, 11, intervalIndex);
+        harmFixed = idx >= 8;
+        harmSteps = harmFixed ? 0 : steps[idx];
+        harmFixedSemis = harmFixed ? (float) fixedSemis[idx - 8] : 0.0f;
     }
 
     static const juce::StringArray& intervalNames()
     {
-        static const juce::StringArray n { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down" };
+        static const juce::StringArray n { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down",
+                                           "5th up (any key)", "4th up (any key)", "4th down (any key)", "Octave down" };
         return n;
     }
+
+    /** Intervalos que soam iguais em qualquer tom: a oitava e os fixos (8-11). Key e Scale nao contam. */
+    static bool intervalIgnoresKey (int intervalIndex) noexcept { return intervalIndex == 4 || intervalIndex >= 8; }
 
     /** Ultima nota detectada (MIDI, -1 = nenhuma) e o desvio da harmonia em semitons, para testes. */
     float getDetectedMidi() const noexcept { return tracker.getMidi(); }
@@ -462,7 +471,8 @@ public:
                 tracker.push (x);
                 const float m = tracker.getMidi();
                 // segura a ultima harmonia sem nota clara (fim da nota, acordes): nao fica pulando
-                if (m > 0.0f) harmTarget = (float) diatonicShift ((int) std::lround (m), key, minor, harmSteps);
+                if (harmFixed) harmTarget = harmFixedSemis;   // fixo: nao depende da nota nem do tom
+                else if (m > 0.0f) harmTarget = (float) diatonicShift ((int) std::lround (m), key, minor, harmSteps);
                 harmSemis = harmTarget + harmGlide * (harmSemis - harmTarget);   // desliza ~10 ms entre graus
                 const float wet = grains[0][0].process (x, std::exp2 (harmSemis / 12.0f), windowMs (1.26f));
                 // o som original fica inteiro; Mix = volume da segunda voz (100% = igual ao original)
@@ -553,6 +563,8 @@ private:
 
     PitchTracker tracker;
     int key = 9, harmSteps = 2;
+    bool harmFixed = false;
+    float harmFixedSemis = 0.0f;
     bool minor = true;
     float harmSemis = 0.0f, harmTarget = 0.0f, harmGlide = 0.99f;
 };

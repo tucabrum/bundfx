@@ -76,7 +76,12 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             const int mode = (int) value (ids::pitMode);
             if (mode == 0) return value (ids::pitUp) > 1.0f && value (ids::pitSub) > 1.0f ? juce::String ("Oct -1/+1") : (value (ids::pitUp) > 1.0f ? juce::String ("Oct +1") : juce::String ("Oct -1"));
             if (mode == 1) { const int st = juce::roundToInt (value (ids::pitSemis)); return juce::String (st > 0 ? "+" : "") + juce::String (st) + " st"; }
-            if (mode == 3) return "Harm " + choiceText (ids::pitInterval) + "  " + choiceText (ids::pitKey) + (value (ids::pitScale) > 0.5f ? "m" : "");
+            if (mode == 3)
+            {
+                if (PitchModule::intervalIgnoresKey ((int) value (ids::pitInterval)))
+                    return "Harm " + choiceText (ids::pitInterval).replace (" (any key)", "");
+                return "Harm " + choiceText (ids::pitInterval) + "  " + choiceText (ids::pitKey) + (value (ids::pitScale) > 0.5f ? "m" : "");
+            }
             return "Detune " + juce::String (value (ids::pitCents), 0) + " c";
         }
         case ModuleId::wah:    return choiceText (ids::wahMode);
