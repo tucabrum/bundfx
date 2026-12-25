@@ -362,13 +362,16 @@ inline int diatonicShift (int midiNote, int key, bool minor, int steps) noexcept
       Detune    - dobra o som com uma copia levemente desafinada para cada lado (estereo largo).
       Harmonist - segunda voz que segue a escala (tom e escala escolhidos): uma terca acima vira terca
                   maior ou menor conforme a nota, como dois guitarristas em harmonia. Monofonico.
+      Whammy    - o pedal (knob Pedal, normalmente ligado a um pedal de expressao por MIDI learn) desliza
+                  a afinacao de 0 ate Bend to (ate 2 oitavas), suave, como o pedal de pitch classico.
+                  Polifonico, sempre no motor de baixa latencia (o grao e fixo pelo alvo: nada estala no meio).
     Engine: Low latency (no tempo, graos alinhados por correlacao, ~8-17 ms so no sinal processado) ou
     Quality (espectral, ~46 ms; nesse modo o som original tambem e atrasado para ficar alinhado).
     Nos testes com acordes graves o Low latency saiu mais limpo; o Quality fica como textura alternativa. */
 class PitchModule
 {
 public:
-    enum class Mode { octave = 0, transpose, detune, harmonist };
+    enum class Mode { octave = 0, transpose, detune, harmonist, whammy };
     enum class Engine { lowLatency = 0, quality };
 
     void prepare (double sr, int /*maxBlock*/)
@@ -390,6 +393,7 @@ public:
         for (auto& s : spectral) s.reset();
         tracker.reset();
         harmSemis = 0.0f; harmTarget = 0.0f;
+        bendPos = bendTarget;
         std::fill (dryDelay.begin(), dryDelay.end(), 0.0f);
         std::fill (dryDelayR.begin(), dryDelayR.end(), 0.0f);
         dryPos = 0;
@@ -397,7 +401,7 @@ public:
 
     void setParameters (int newMode, int newEngine, float semis, float cents, float subPct, float upPct, float dryPct, float mixPct)
     {
-        const auto m = (Mode) juce::jlimit (0, 3, newMode);
+        const auto m = (Mode) juce::jlimit (0, 4, newMode);
         const auto e = (Engine) juce::jlimit (0, 1, newEngine);
         if (m != mode || e != engine) reset();  // estado antigo nao serve para o novo modo
         mode = m; engine = e;
@@ -423,6 +427,16 @@ public:
         harmFixedSemis = harmFixed ? (float) fixedSemis[idx - 8] : 0.0f;
     }
 
+    /** Whammy: posicao do pedal (0-100%) e o intervalo no pedal todo abaixado (semitons, +-24). */
+    void setWhammy (float pedalPct, float bendToSemis)
+    {
+        bendTarget = juce::jlimit (0.0f, 1.0f, pedalPct / 100.0f);
+        bendTo = juce::jlimit (-24.0f, 24.0f, bendToSemis);
+    }
+
+    /** Desvio atual do Whammy em semitons (para testes e para a tela). */
+    float getBendSemis() const noexcept { return bendPos * bendTo; }
+
     static const juce::StringArray& intervalNames()
     {
         static const juce::StringArray n { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down",
@@ -442,6 +456,7 @@ public:
     {
         if (mode == Mode::detune) return 0.0f;
         if (mode == Mode::harmonist) return 0.5f * windowMs (1.26f);
+        if (mode == Mode::whammy) return 0.5f * windowMs (std::exp2 (bendTo / 12.0f));
         if (engine == Engine::quality) return 1000.0f * (float) spectral[0].getLatencySamples() / (float) sampleRate;
         return 0.5f * windowMs (mode == Mode::octave ? 0.5f : std::exp2 (semitones / 12.0f));
     }
@@ -459,11 +474,31 @@ public:
         const float transposeRatio = std::exp2 (semitones / 12.0f);
         harmGlide = std::exp (-1.0f / (0.01f * (float) sampleRate));
         const float dRatio = std::exp2 (detuneCents / 1200.0f);
+        // pedal de expressao chega em degraus (MIDI de 7 bits): alisa em ~25 ms
+        const float bendGlide = std::exp (-1.0f / (0.025f * (float) sampleRate));
+        // grao fixo pelo alvo: trocar de janela no meio do bend faria a leitura pular
+        const float bendWin = windowMs (std::exp2 (bendTo / 12.0f));
 
         for (int i = 0; i < n; ++i)
         {
             const float sub = subSm.getNextValue(), up = upSm.getNextValue();
             const float dry = drySm.getNextValue(), mix = mixSm.getNextValue();
+
+            if (mode == Mode::whammy)
+            {
+                bendPos = bendTarget + bendGlide * (bendPos - bendTarget);
+                const float ratio = std::exp2 (bendPos * bendTo / 12.0f);
+                // Mix 100% = so a nota dobrada (o pedal classico); abaixo disso soma o original
+                for (int c = 0; c < chans; ++c)
+                {
+                    float* ch = c == 0 ? L : R;
+                    const float x = ch[i];
+                    const float wet = grains[(size_t) c][0].process (x, ratio, bendWin);
+                    ch[i] = (1.0f - mix) * x + mix * wet;
+                }
+                if (R != nullptr && chans == 1) R[i] = L[i];
+                continue;
+            }
 
             if (mode == Mode::harmonist)
             {
@@ -567,5 +602,6 @@ private:
     float harmFixedSemis = 0.0f;
     bool minor = true;
     float harmSemis = 0.0f, harmTarget = 0.0f, harmGlide = 0.99f;
+    float bendTarget = 0.0f, bendPos = 0.0f, bendTo = 12.0f;
 };
 } // namespace timbre

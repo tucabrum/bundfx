@@ -10,7 +10,9 @@ namespace timbre
     Digital (limpo), Analogico (repeticoes escurecem e saturam, com modulacao estilo BBD),
     Ping-Pong (repeticoes alternam entre L e R), Tape (eco de fita: wow e flutter irregulares,
     banda estreita e saturacao que cresce a cada volta) e Reverse (cada trecho de Time toca de tras
-    para frente, com duas cabecas cruzando em sen^2). Interpolacao Hermite e tempo suavizado. */
+    para frente, com duas cabecas cruzando em sen^2). Interpolacao Hermite e tempo suavizado.
+    Ducking: enquanto voce toca as repeticoes abaixam (ate -24 dB) e voltam nas pausas - o solo fica
+    limpo e o eco aparece no fim das frases. So a saida e abaixada: as repeticoes continuam la dentro. */
 class DelayModule
 {
 public:
@@ -27,6 +29,8 @@ public:
         mixSmoothed.reset (sampleRate, 0.05);
         fbSmoothed.reset (sampleRate, 0.05);
         fbHp.set (Biquad::Type::highPass, sampleRate, 90.0f, 0.7f);
+        duckAtt = std::exp (-1.0f / (0.005f * (float) sampleRate));
+        duckRel = std::exp (-1.0f / (0.12f * (float) sampleRate));
         updateFilters();
         reset();
     }
@@ -38,6 +42,7 @@ public:
         lfoPhase = 0.0f;
         tapePh = { 0.0f, 1.3f, 2.1f, 0.7f };
         revPhase = 0.0;
+        duckEnv = 0.0f;
         fbLp.reset(); fbLp2.reset(); fbHp.reset();
     }
 
@@ -53,6 +58,12 @@ public:
         modDepth = mod0to10 / 10.0f;
         updateFilters();
     }
+
+    /** Ducking 0-10: 0 = desligado, 10 = repeticoes caem ~24 dB enquanto voce toca. */
+    void setDucking (float duck0to10) noexcept { duckAmt = juce::jlimit (0.0f, 1.0f, duck0to10 / 10.0f); }
+
+    /** Ganho atual das repeticoes (1 = sem ducking), para testes. */
+    float getDuckGain() const noexcept { return duckGainFor (duckEnv); }
 
     void process (juce::AudioBuffer<float>& buffer)
     {
@@ -117,12 +128,31 @@ public:
             }
             writePos = (writePos + 1) & mask;
 
-            L[i] = inL + wetL * mix;
-            if (stereo) R[i] = inR + wetR * mix;
+            const float dg = duck (inL, inR);
+            L[i] = inL + wetL * mix * dg;
+            if (stereo) R[i] = inR + wetR * mix * dg;
         }
     }
 
 private:
+    /** Envelope do que entra (pico, 5 ms sobe / 120 ms desce: ~0,4 s depois da nota o eco volta inteiro). */
+    inline float duck (float inL, float inR) noexcept
+    {
+        if (duckAmt <= 0.0f) return 1.0f;
+        const float a = std::max (std::abs (inL), std::abs (inR));
+        duckEnv = a + (a > duckEnv ? duckAtt : duckRel) * (duckEnv - a);
+        return duckGainFor (duckEnv);
+    }
+
+    /** De -45 dBFS (nada) a -20 dBFS (tudo) o ganho cai ate 1 - 0,94 x Ducking (~-24 dB no 10). */
+    float duckGainFor (float env) const noexcept
+    {
+        if (duckAmt <= 0.0f) return 1.0f;
+        const float db = 20.0f * std::log10 (env + 1.0e-6f);
+        const float t = juce::jlimit (0.0f, 1.0f, (db + 45.0f) / 25.0f);
+        return 1.0f - 0.94f * duckAmt * t * t * (3.0f - 2.0f * t);
+    }
+
     float targetTimeSamples() const { return juce::jlimit (4.0f, (float) (bufferSize - 8), timeMsTarget * 0.001f * (float) sampleRate); }
 
     inline void write (int ch, float x) noexcept { lines[(size_t) ch][(size_t) writePos] = x; }
@@ -188,8 +218,9 @@ private:
             write (1, inR + shapeFeedback (wetR, 1) * fb);
             writePos = (writePos + 1) & mask;
 
-            L[i] = inL + wetL * mix;
-            if (stereo) R[i] = inR + wetR * mix;
+            const float dg = duck (inL, inR);
+            L[i] = inL + wetL * mix * dg;
+            if (stereo) R[i] = inR + wetR * mix * dg;
         }
     }
 
@@ -222,6 +253,7 @@ private:
     float timeMsTarget = 380.0f, tone = 0.6f, modDepth = 0.2f, lfoPhase = 0.0f;
     std::array<float, 4> tapePh { 0.0f, 1.3f, 2.1f, 0.7f };
     double revPhase = 0.0;
+    float duckAmt = 0.0f, duckEnv = 0.0f, duckAtt = 0.99f, duckRel = 0.999f;
     juce::SmoothedValue<float> timeSmoothed { 1000.0f }, mixSmoothed { 0.25f }, fbSmoothed { 0.35f };
     Biquad fbLp, fbLp2, fbHp;
 };

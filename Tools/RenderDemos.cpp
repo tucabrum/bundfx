@@ -823,6 +823,130 @@ static int runModuleTests (const juce::StringArray& args)
         }
     }
 
+    // ---------------- Whammy, Ring Mod, Ducking (0.15.0) ----------------
+    std::cout << "\n== Whammy, Ring Mod, Ducking ==\n";
+    {
+        constexpr double twoPi = juce::MathConstants<double>::twoPi;
+        auto sine = [&] (double hz, double secs, float amp, double onFor = 1.0e9)
+        {
+            juce::AudioBuffer<float> s (2, (int) (secs * sr));
+            for (int i = 0; i < s.getNumSamples(); ++i)
+            {
+                const float v = (double) i < onFor * sr ? amp * (float) std::sin (twoPi * hz * i / sr) : 0.0f;
+                s.setSample (0, i, v); s.setSample (1, i, v);
+            }
+            return s;
+        };
+        auto freqAt = [&] (const juce::AudioBuffer<float>& b, double from, double to)
+        {
+            const int a = (int) (from * sr), z = (int) (to * sr);
+            double first = -1, last = -1; int count = 0;
+            for (int i = a + 1; i < z; ++i)
+            {
+                const float y0 = b.getSample (0, i - 1), y1 = b.getSample (0, i);
+                if (y0 < 0.0f && y1 >= 0.0f)
+                {
+                    const double pos = (i - 1) + y0 / (y0 - y1);
+                    if (first < 0) first = pos; else ++count;
+                    last = pos;
+                }
+            }
+            return count > 0 ? count * sr / (last - first) : 0.0;
+        };
+        auto band = [&] (const juce::AudioBuffer<float>& w, float hz, double from, double to)
+        {
+            Biquad a, c; a.set (Biquad::Type::bandPass, sr, hz, 8.0f); c.set (Biquad::Type::bandPass, sr, hz, 8.0f);
+            juce::AudioBuffer<float> f (1, w.getNumSamples());
+            for (int i = 0; i < w.getNumSamples(); ++i) f.setSample (0, i, c.process (a.process (w.getSample (0, i), 0), 0));
+            return gainToDb (rmsOf (f, (int) (from * sr), (int) ((to - from) * sr)));
+        };
+
+        // Whammy: o pedal leva a nota ate Bend to (220 Hz -> 440 Hz no pedal todo, 311 Hz na metade)
+        {
+            auto whammy = [&] (float pedal, float bendTo)
+            {
+                PitchModule p;
+                p.prepare (sr, 128);
+                p.setParameters (4, 0, 0.0f, 8.0f, 0.0f, 0.0f, 100.0f, 100.0f);
+                p.setWhammy (pedal, bendTo);
+                p.reset();
+                auto b = sine (220.0, 1.0, 0.3f);
+                processInBlocks (p, b);
+                return 1200.0 * std::log2 (freqAt (b, 0.5, 0.95) / 220.0);
+            };
+            const double full = whammy (100.0f, 12.0f), half = whammy (50.0f, 12.0f), heel = whammy (0.0f, 12.0f), down = whammy (100.0f, -24.0f);
+            check (std::abs (full - 1200.0) < 25.0 && std::abs (half - 600.0) < 25.0 && std::abs (heel) < 10.0 && std::abs (down + 2400.0) < 40.0,
+                   "Whammy: pedal 100% +12 = " + juce::String (full / 100.0, 2) + " st, 50% = " + juce::String (half / 100.0, 2)
+                   + " st, 0% = " + juce::String (heel / 100.0, 2) + " st, 100% -24 = " + juce::String (down / 100.0, 2) + " st");
+
+            // o pedal anda em degraus (MIDI): a afinacao desliza (nao pula) e chega ao alvo
+            PitchModule p;
+            p.prepare (sr, 128);
+            p.setParameters (4, 0, 0.0f, 8.0f, 0.0f, 0.0f, 100.0f, 100.0f);
+            p.setWhammy (0.0f, 12.0f);
+            p.reset();
+            auto b = sine (220.0, 0.2, 0.3f);
+            processInBlocks (p, b);
+            p.setWhammy (100.0f, 12.0f);
+            juce::AudioBuffer<float> blk (2, (int) (0.01 * sr));
+            blk.clear();
+            p.process (blk);
+            const float after10ms = p.getBendSemis();
+            for (int k = 0; k < 20; ++k) { blk.clear(); p.process (blk); }
+            const float after200ms = p.getBendSemis();
+            check (after10ms > 1.0f && after10ms < 9.0f && after200ms > 11.9f,
+                   "Whammy: pedal de 0 a 100% desliza (10 ms depois: " + juce::String (after10ms, 1) + " st, 200 ms: " + juce::String (after200ms, 2) + " st)");
+        }
+
+        // Ring Mod: 1 kHz x portadora de 300 Hz = 700 Hz + 1,3 kHz, quase nada de 1 kHz
+        {
+            auto ring = [&] (bool follow, float freq, float ratio, double inHz, juce::AudioBuffer<float>& out)
+            {
+                SpecialModule s;
+                SpecialModule::Settings st;
+                st.mode = 6; st.ringFreq = freq; st.ringFollow = follow; st.ringRatio = ratio; st.tone = 10.0f; st.mixPct = 100.0f;
+                s.setParameters (st);
+                s.prepare (sr, 128);
+                s.setParameters (st);
+                out = sine (inHz, 1.0, 0.3f);
+                processInBlocks (s, out);
+                return s.getRingHz();
+            };
+            juce::AudioBuffer<float> fixedOut;
+            ring (false, 300.0f, 1.0f, 1000.0, fixedOut);
+            const float lo = band (fixedOut, 700.0f, 0.3f, 0.9f), hi = band (fixedOut, 1300.0f, 0.3f, 0.9f), orig = band (fixedOut, 1000.0f, 0.3f, 0.9f);
+            check (lo > orig + 20.0f && hi > orig + 20.0f, "Ring Mod fixo 300 Hz em 1 kHz: 700 Hz " + juce::String (lo, 1) + " dB, 1,3 kHz "
+                                                           + juce::String (hi, 1) + " dB, 1 kHz (original) " + juce::String (orig, 1) + " dB");
+            juce::AudioBuffer<float> followOut;
+            const float hz = ring (true, 300.0f, 2.0f, 220.0, followOut);
+            const float h660 = band (followOut, 660.0f, 0.5f, 0.95f), h220 = band (followOut, 220.0f, 0.5f, 0.95f), h300 = band (followOut, 300.0f, 0.5f, 0.95f);
+            check (std::abs (hz - 440.0f) < 4.0f && h660 > h300 + 20.0f && h220 > h300 + 20.0f,
+                   "Ring Mod seguindo a nota (A3, Ratio 2): portadora " + juce::String (hz, 1) + " Hz; 220 Hz " + juce::String (h220, 1)
+                   + " dB e 660 Hz " + juce::String (h660, 1) + " dB contra " + juce::String (h300, 1) + " dB em 300 Hz");
+        }
+
+        // Ducking: o eco abaixa enquanto a nota soa e volta inteiro depois que ela para
+        {
+            const auto in = sine (330.0, 2.2, 0.2f, 1.0);
+            auto run = [&] (float duck)
+            {
+                DelayModule d;
+                d.setParameters (0, 300.0f, 50.0f, 100.0f, 6.0f, 0.0f);
+                d.prepare (sr, 128);
+                d.setParameters (0, 300.0f, 50.0f, 100.0f, 6.0f, 0.0f);
+                d.setDucking (duck);
+                juce::AudioBuffer<float> b; b.makeCopyOf (in);
+                processInBlocks (d, b);
+                for (int c = 0; c < 2; ++c) b.addFrom (c, 0, in, c, 0, b.getNumSamples(), -1.0f);   // so as repeticoes
+                return std::make_pair (gainToDb (rmsOf (b, (int) (0.5 * sr), (int) (0.4 * sr))), gainToDb (rmsOf (b, (int) (1.5 * sr), (int) (0.4 * sr))));
+            };
+            const auto off = run (0.0f), on = run (10.0f), mid = run (5.0f);
+            check (off.first - on.first > 18.0f && off.first - mid.first > 4.0f && std::abs (off.second - on.second) < 1.5f,
+                   "Ducking: tocando, o eco cai " + juce::String (off.first - on.first, 1) + " dB (Ducking 10) e " + juce::String (off.first - mid.first, 1)
+                   + " dB (5); 0,5 s depois da nota: " + juce::String (on.second - off.second, 1) + " dB");
+        }
+    }
+
     // ---------------- Overdrive e Distortion ----------------
     // Sem compensacao: a curva medida (vai para as tabelas "measured" dos modulos). Com compensacao:
     // o volume deve subir so ~0,5 dB por ponto de gain (Level 0 dB = perto do ganho unitario).
@@ -3042,6 +3166,68 @@ static int runPracticeTests (const juce::StringArray& args)
                             && stageFixed.contains ("ANY KEY") && stageFixed.contains ("5TH UP") && stageOther.isEmpty();
             check (ok, "Harmonist na tela: knobs ativos " + juce::String (diatonic) + " no 3rd up, " + juce::String (fixed)
                            + " no 5th up (any key); palco: \"" + stageDiatonic + "\" / \"" + stageFixed + "\"");
+        }
+        {
+            // Whammy, Ring Mod e Ducking no painel: os knobs certos aparecem (e Freq/Ratio trocam de lugar)
+            auto setP = [&proc] (const juce::String& id, float v) { auto* p = proc.apvts.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+            auto raw = [&proc] (const juce::String& id) { return proc.apvts.getRawParameterValue (id)->load(); };
+            const float oldPit = raw (ids::pitMode), oldSpc = raw (ids::spcMode), oldCar = raw (ids::spcCarrier);
+            auto count = [] (ParamPanel& panel, bool enabledOnly)
+            {
+                int n = 0;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    for (auto* ch : c.getChildren())
+                    {
+                        if (! ch->isVisible()) continue;
+                        if (auto* s = dynamic_cast<juce::Slider*> (ch)) { if (! enabledOnly || s->isEnabled()) ++n; }
+                        walk (*ch);
+                    }
+                };
+                walk (panel);
+                return n;
+            };
+            auto show = [&] (ParamPanel& panel, ModuleId m)
+            {
+                Selection sel; sel.kind = Selection::Kind::module; sel.module = m;
+                panel.setSize (1100, 470);
+                panel.show (sel);
+            };
+            ParamPanel panel (proc);
+            setP (ids::pitMode, 4.0f);
+            show (panel, ModuleId::pitch);
+            const int whammy = count (panel, false);
+            auto hasLabel = [] (juce::Component& root, const juce::String& text)
+            {
+                bool found = false;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    for (auto* ch : c.getChildren())
+                    {
+                        if (auto* l = dynamic_cast<juce::Label*> (ch); l != nullptr && l->isVisible() && l->getText() == text) found = true;
+                        walk (*ch);
+                    }
+                };
+                walk (root);
+                return found;
+            };
+            setP (ids::spcMode, 6.0f);
+            setP (ids::spcCarrier, 0.0f);
+            show (panel, ModuleId::special);
+            const int ringShown = count (panel, false), ringFixed = count (panel, true);
+            const bool fixedName = hasLabel (panel, "Fixed");
+            setP (ids::spcCarrier, 1.0f);
+            show (panel, ModuleId::special);
+            const int ringFollow = count (panel, true);
+            const bool followName = hasLabel (panel, "Follow note");
+            const auto subPitch = moduleSubtitle (proc, ModuleId::pitch), subRing = moduleSubtitle (proc, ModuleId::special);
+            show (panel, ModuleId::delay2);
+            const int delay2 = count (panel, false);
+            setP (ids::pitMode, oldPit); setP (ids::spcMode, oldSpc); setP (ids::spcCarrier, oldCar);
+            check (whammy == 3 && ringShown == 6 && ringFixed == 5 && ringFollow == 5 && delay2 == 6
+                       && subPitch.startsWith ("Whammy") && subRing.startsWith ("Ring Mod  note") && fixedName && followName,
+                   "Whammy/Ring Mod/Ducking na tela: Whammy " + juce::String (whammy) + " knobs (Pedal, Bend to, Mix); Ring Mod "
+                   + juce::String (ringShown) + " knobs, " + juce::String (ringFixed) + "/" + juce::String (ringFollow) + " ativos; Delay 2 " + juce::String (delay2) + " knobs; Carrier mostra " + (fixedName && followName ? "Fixed/Follow note" : "o numero (ERRADO)") + "; cadeia: \"" + subPitch + "\" / \"" + subRing + "\"");
         }
         props.getFile().deleteFile();
     }

@@ -49,7 +49,8 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             }
             return cabModelNames()[model];
         }
-        case ModuleId::delay:  return choiceText (ids::dlyMode) + "  " + juce::String (juce::roundToInt (value (ids::dlyTime))) + " ms";
+        case ModuleId::delay:  return choiceText (ids::dlyMode) + "  " + juce::String (juce::roundToInt (value (ids::dlyTime))) + " ms"
+                                      + (value (ids::dlyDuck) >= 0.5f ? juce::String ("  duck") : juce::String());
         case ModuleId::reverb: return choiceText (ids::revType) + "  " + juce::String (value (ids::revDecay), 1) + " s";
         case ModuleId::comp:
         {
@@ -76,6 +77,11 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
             const int mode = (int) value (ids::pitMode);
             if (mode == 0) return value (ids::pitUp) > 1.0f && value (ids::pitSub) > 1.0f ? juce::String ("Oct -1/+1") : (value (ids::pitUp) > 1.0f ? juce::String ("Oct +1") : juce::String ("Oct -1"));
             if (mode == 1) { const int st = juce::roundToInt (value (ids::pitSemis)); return juce::String (st > 0 ? "+" : "") + juce::String (st) + " st"; }
+            if (mode == 4)
+            {
+                const int to = juce::roundToInt (value (ids::pitBendTo));
+                return "Whammy " + juce::String (to > 0 ? "+" : "") + juce::String (to) + "  " + juce::String (juce::roundToInt (value (ids::pitBend))) + "%";
+            }
             if (mode == 3)
             {
                 if (PitchModule::intervalIgnoresKey ((int) value (ids::pitInterval)))
@@ -93,6 +99,8 @@ inline juce::String moduleSubtitle (GuitarProcessor& processor, ModuleId m)
                 case 2:  return "Lo-fi  wow " + juce::String (value (ids::spcWow), 1);
                 case 3:  return "Acoustic  body " + juce::String (value (ids::spcBody), 1);
                 case 4:  return "Sitar  buzz " + juce::String (value (ids::spcBuzz), 1);
+                case 6:  return value (ids::spcCarrier) > 0.5f ? "Ring Mod  note x" + juce::String (value (ids::spcRatio), 2)
+                                                               : "Ring Mod  " + juce::String (juce::roundToInt (value (ids::spcFreq))) + " Hz";
                 default: return "Freeze";
             }
         case ModuleId::match:

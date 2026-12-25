@@ -230,6 +230,14 @@ namespace ids
     inline const juce::String pitScale    { "pit_scale" };
     inline const juce::String pitInterval { "pit_interval" };
 
+    // Whammy (Pitch), Ducking (Delay e Delay 2) e Ring Mod (Special)
+    inline const juce::String pitBend     { "pit_bend" };
+    inline const juce::String pitBendTo   { "pit_bendto" };
+    inline const juce::String dlyDuck     { "dly_duck" };
+    inline const juce::String spcFreq     { "spc_freq" };
+    inline const juce::String spcCarrier  { "spc_carrier" };
+    inline const juce::String spcRatio    { "spc_ratio" };
+
     // Propriedades de estado (nao sao parametros)
     inline const juce::Identifier chainOrder { "chainOrder" };          // formato antigo (ate 8 blocos, 3 bits cada)
     inline const juce::Identifier chainOrderList { "chainOrderList" };  // formato atual: "pit,cmp,wah,drv,..." 
@@ -423,7 +431,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     // Pitch (desligado por padrao)
     addBool   (ids::pitOn, "Pitch on", false);
-    addChoice (ids::pitMode, "Mode", { "Octave", "Transpose", "Detune", "Harmonist" }, 1);
+    addChoice (ids::pitMode, "Mode", { "Octave", "Transpose", "Detune", "Harmonist", "Whammy" }, 1);
     addChoice (ids::pitEngine, "Engine", { "Low latency", "Quality" }, 0);
     addFloat  (ids::pitSemis, "Semitones", { -12.0f, 12.0f, 1.0f }, -1.0f, "st");
     addFloat  (ids::pitCents, "Detune", { 1.0f, 30.0f, 1.0f }, 8.0f, "cents");
@@ -453,7 +461,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     // Special: desligado (presets antigos continuam iguais)
     addBool   (ids::spcOn, "Special on", false);
-    addChoice (ids::spcMode, "Mode", { "Slow Gear", "Defretter", "Lo-fi / Tape", "Acoustic", "Sitar", "Freeze" }, 0);
+    addChoice (ids::spcMode, "Mode", { "Slow Gear", "Defretter", "Lo-fi / Tape", "Acoustic", "Sitar", "Freeze", "Ring Mod" }, 0);
     addFloat  (ids::spcSens, "Sens", knob (5), 5.0f, "");
     addFloat  (ids::spcRise, "Rise", skewed (10.0f, 2000.0f, 300.0f, 1.0f), 300.0f, "ms");
     addFloat  (ids::spcAttack, "Attack", knob (5), 5.0f, "");
@@ -474,6 +482,15 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     addChoice (ids::pitScale, "Scale", { "Major", "Minor" }, 1);
     addChoice (ids::pitInterval, "Interval", { "3rd up", "4th up", "5th up", "6th up", "Octave up", "3rd down", "4th down", "6th down",
                                                   "5th up (any key)", "4th up (any key)", "4th down (any key)", "Octave down" }, 0);   // = PitchModule::intervalNames()
+
+    // Whammy, Ducking e Ring Mod (0.15.0), tambem no fim
+    addFloat  (ids::pitBend, "Pedal", pct, 0.0f, "%");
+    addFloat  (ids::pitBendTo, "Bend to", { -24.0f, 24.0f, 1.0f }, 12.0f, "st");
+    addFloat  (ids::dlyDuck, "Ducking", knob (5), 0.0f, "");
+    addFloat  (paramFor (ModuleId::delay2, ids::dlyDuck), "Ducking", knob (5), 0.0f, "");
+    addFloat  (ids::spcFreq, "Freq", skewed (20.0f, 2000.0f, 300.0f, 1.0f), 330.0f, "Hz");
+    addChoice (ids::spcCarrier, "Carrier", { "Fixed", "Follow note" }, 0);
+    addFloat  (ids::spcRatio, "Ratio", skewed (0.25f, 4.0f, 1.0f, 0.01f), 1.5f, "x");
 
     return { p.begin(), p.end() };
 }

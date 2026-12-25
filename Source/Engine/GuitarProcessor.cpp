@@ -40,7 +40,7 @@ GuitarProcessor::GuitarProcessor()
     {
         const auto dm = i == 0 ? ModuleId::delay : ModuleId::delay2;
         auto d = [&] (const juce::String& id) { return p (paramFor (dm, id)); };
-        dlyP[(size_t) i] = { d (ids::dlyMode), d (ids::dlyTime), d (ids::dlyFeedback), d (ids::dlyMix), d (ids::dlyTone), d (ids::dlyMod) };
+        dlyP[(size_t) i] = { d (ids::dlyMode), d (ids::dlyTime), d (ids::dlyFeedback), d (ids::dlyMix), d (ids::dlyTone), d (ids::dlyMod), d (ids::dlyDuck) };
         const auto mm = i == 0 ? ModuleId::mod : ModuleId::mod2;
         auto m = [&] (const juce::String& id) { return p (paramFor (mm, id)); };
         modP[(size_t) i] = { m (ids::modMode), m (ids::modRate), m (ids::modDepth), m (ids::modMix), m (ids::modTexture), m (ids::modPattern) };
@@ -58,6 +58,7 @@ GuitarProcessor::GuitarProcessor()
     pitMode = p (ids::pitMode); pitEngine = p (ids::pitEngine); pitSemis = p (ids::pitSemis); pitCents = p (ids::pitCents);
     pitSub = p (ids::pitSub); pitUp = p (ids::pitUp); pitDry = p (ids::pitDry); pitMix = p (ids::pitMix);
     pitKey = p (ids::pitKey); pitScale = p (ids::pitScale); pitInterval = p (ids::pitInterval);
+    pitBend = p (ids::pitBend); pitBendTo = p (ids::pitBendTo);
     wahMode = p (ids::wahMode); wahPos = p (ids::wahPos); wahSens = p (ids::wahSens); wahRate = p (ids::wahRate);
     wahQ = p (ids::wahQ); wahMix = p (ids::wahMix);
     matchAmount = p (ids::matchAmount); matchLevel = p (ids::matchLevel);
@@ -65,6 +66,7 @@ GuitarProcessor::GuitarProcessor()
     spcTone = p (ids::spcTone); spcGlide = p (ids::spcGlide); spcWow = p (ids::spcWow); spcFlutter = p (ids::spcFlutter);
     spcAge = p (ids::spcAge); spcNoise = p (ids::spcNoise); spcMix = p (ids::spcMix); spcLevel = p (ids::spcLevel);
     spcBody = p (ids::spcBody); spcBuzz = p (ids::spcBuzz);
+    spcFreq = p (ids::spcFreq); spcCarrier = p (ids::spcCarrier); spcRatio = p (ids::spcRatio);
 
     for (int m = 0; m < kNumModules; ++m)
         bypass[(size_t) m] = p (bypassParamId ((ModuleId) m));
@@ -175,6 +177,7 @@ void GuitarProcessor::pushParametersToModules()
     {
         const auto& d = dlyP[i];
         delays[i]->setParameters ((int) d.mode->load(), d.time->load(), d.feedback->load(), d.mix->load(), d.tone->load(), d.mod->load());
+        delays[i]->setDucking (d.duck->load());
         const auto& m = modP[i];
         mods[i]->setParameters ((int) m.mode->load(), m.rate->load(), m.depth->load(), m.mix->load(), m.texture->load(), (int) m.pattern->load());
         const auto& e = eqP[i];
@@ -189,6 +192,7 @@ void GuitarProcessor::pushParametersToModules()
     pitch.setParameters ((int) pitMode->load(), (int) pitEngine->load(), pitSemis->load(), pitCents->load(),
                          pitSub->load(), pitUp->load(), pitDry->load(), pitMix->load());
     pitch.setHarmony ((int) pitKey->load(), pitScale->load() > 0.5f, (int) pitInterval->load());
+    pitch.setWhammy (pitBend->load(), pitBendTo->load());
     wah.setParameters ((int) wahMode->load(), wahPos->load(), wahSens->load(), wahRate->load(), wahQ->load(), wahMix->load());
     match.setLevel (matchLevel->load());
     {
@@ -197,6 +201,7 @@ void GuitarProcessor::pushParametersToModules()
         s.tone = spcTone->load(); s.glide = spcGlide->load(); s.wow = spcWow->load(); s.flutter = spcFlutter->load();
         s.age = spcAge->load(); s.noise = spcNoise->load(); s.mixPct = spcMix->load(); s.levelDb = spcLevel->load();
         s.body = spcBody->load(); s.buzz = spcBuzz->load();
+        s.ringFreq = spcFreq->load(); s.ringFollow = spcCarrier->load() > 0.5f; s.ringRatio = spcRatio->load();
         special.setParameters (s);
     }
     inGainSm.setTargetValue (dbToGain (inGain->load()));

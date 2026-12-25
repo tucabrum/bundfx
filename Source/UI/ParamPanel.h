@@ -83,13 +83,17 @@ private:
         const auto id = param->getParameterID();
         const bool isLowCut = id == ids::eqLowCut || id == paramFor (ModuleId::eq2, ids::eqLowCut);
         const bool isHighCut = id == ids::eqHighCut || id == paramFor (ModuleId::eq2, ids::eqHighCut);
-        if ((isLowCut && v <= 21.0f) || (isHighCut && v >= 19900.0f)) txt = "Off";
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (param))
+            txt = choice->choices[juce::jlimit (0, choice->choices.size() - 1, juce::roundToInt (v))];   // Key, Scale, Carrier...: o nome, nao o indice
+        else if ((isLowCut && v <= 21.0f) || (isHighCut && v >= 19900.0f)) txt = "Off";
         else if (label == "st")
         {
             // semitons: inteiro com sinal e o nome do intervalo, como num pedal de pitch
             static const char* intervals[] = { "unison", "m2", "M2", "m3", "M3", "4th", "tritone", "5th", "m6", "M6", "m7", "M7", "octave" };
             const int st = juce::roundToInt (v);
-            txt = (st > 0 ? "+" : "") + juce::String (st) + " st  " + intervals[juce::jlimit (0, 12, std::abs (st))];
+            const int a = std::abs (st);
+            const juce::String ivName = a <= 12 ? juce::String (intervals[a]) : (a == 24 ? juce::String ("2 octaves") : juce::String (intervals[a - 12]) + " + oct");
+            txt = (st > 0 ? "+" : "") + juce::String (st) + " st  " + ivName;
         }
         else if (label == "cents") txt = juce::String (juce::roundToInt (v)) + " cents";
         else if (label == "Hz" && v >= 1000.0f) txt = juce::String (v / 1000.0f, 1) + " kHz";
@@ -234,19 +238,34 @@ private:
         return k;
     }
 
-    /** Knob que so aparece em alguns modos do bloco (indices da lista de escolhas do parametro modeId). */
+    /** Acende ou apaga (35%) um knob de modo que existe mas nao faz efeito na configuracao atual. */
+    void setKnobActive (const juce::String& id, bool active)
+    {
+        for (auto& mk : modeKnobs)
+            if (mk.id == id && mk.knob->isEnabled() != active)
+            {
+                mk.knob->setEnabled (active);
+                mk.knob->setAlpha (active ? 1.0f : 0.35f);
+            }
+    }
+
     /** Harmonist: Key e Scale apagados quando o intervalo nao depende do tom (fixos e oitavas). */
     void updateHarmonyKeyKnobs()
     {
         const bool needsKey = ! PitchModule::intervalIgnoresKey ((int) processor.apvts.getRawParameterValue (ids::pitInterval)->load());
-        for (auto& mk : modeKnobs)
-            if ((mk.id == ids::pitKey || mk.id == ids::pitScale) && mk.knob->isEnabled() != needsKey)
-            {
-                mk.knob->setEnabled (needsKey);
-                mk.knob->setAlpha (needsKey ? 1.0f : 0.35f);
-            }
+        setKnobActive (ids::pitKey, needsKey);
+        setKnobActive (ids::pitScale, needsKey);
     }
 
+    /** Ring Mod: Freq vale na portadora fixa, Ratio quando ela segue a nota. */
+    void updateRingKnobs()
+    {
+        const bool follow = processor.apvts.getRawParameterValue (ids::spcCarrier)->load() > 0.5f;
+        setKnobActive (ids::spcFreq, ! follow);
+        setKnobActive (ids::spcRatio, follow);
+    }
+
+    /** Knob que so aparece em alguns modos do bloco (indices da lista de escolhas do parametro modeId). */
     void addModeKnob (const juce::String& id, const juce::String& modeId, std::initializer_list<int> modes)
     {
         modeKnobs.push_back ({ addKnob (id), pid (modeId), std::vector<int> (modes), pid (id) });
@@ -288,6 +307,7 @@ private:
             const juce::String lat = "Adds about " + juce::String (juce::roundToInt (processor.getPitchLatencyMsFor (mode, engine))) + " ms. ";
             hint = mode == 0 ? lat + "Octave: adds the octave below/above to your note (levels in %). Low latency = best live; Quality = spectral, a different texture."
                  : mode == 1 ? lat + "Transpose: whole semitones (+7 = a fifth up, -12 = an octave down; -1 = Eb tuning, -2 = D tuning). Low latency = best live; Quality = spectral."
+                 : mode == 4 ? lat + "Whammy: the Pedal knob bends your pitch from unison (0%) to Bend to (100%), smoothly. MIDI-learn it to an expression pedal (right-click the knob) for the classic sweeps; +12 = octave up, -24 = two octaves down. Mix below 100% keeps your note under the bend."
                  : mode == 3 ? juce::String ("Harmonist: a second guitar playing in harmony, following the Key and Scale of the song (a 3rd up becomes major or minor as needed). "
                                              "The \"any key\" intervals and the octaves stay the same in every key, so Key and Scale don't matter. Single notes only. Mix = harmony volume.")
                              : juce::String ("Detune: a slightly detuned copy on each side for a wide, doubled sound.");
@@ -346,7 +366,8 @@ private:
                 "Tape: a tape echo - wobbly (Modulation = wow and flutter), narrow and saturating more on every repeat. High Feedback = runaway echoes.",
                 "Reverse: every slice of Time plays backwards (the psychedelic backwards solo). Try 400-800 ms, low Feedback, Mix 40-60%." };
             const int t = juce::jlimit (0, 4, (int) processor.apvts.getRawParameterValue (pid (ids::dlyMode))->load());
-            hint = juce::String (tips[t]) + (selection.module == ModuleId::delay2 ? " A second delay: e.g. a short slapback together with a long delay." : " Tap = click in time with the music.");
+            hint = juce::String (tips[t]) + (selection.module == ModuleId::delay2 ? " A second delay: e.g. a short slapback together with a long delay." : " Tap = click in time with the music.")
+                 + " Ducking = repeats duck while you play and bloom in the gaps.";
             repaint();
         }
         if (selection.kind == Selection::Kind::module && selection.module == ModuleId::special)
@@ -357,9 +378,11 @@ private:
                 "Lo-fi / Tape: a worn tape. Wow = slow pitch wobble, Flutter = fast wobble, Age = narrower and more saturated, Noise = hiss. Mix below 100% blends the clean signal (a chorus-like shimmer).",
                 "Acoustic: your electric sounds like an acoustic guitar. Body = the wooden box and low resonance, Tone = piezo sparkle. Use the neck pickup and a clean amp (or turn the Amp off).",
                 "Sitar: the buzzing bridge of a sitar follows every note. Buzz = how much, Tone = where it buzzes. Best on single notes with a clean amp.",
-                "Freeze: each new note is held forever under what you play (a pad from your guitar). Rise = crossfade to the next frozen note, Mix = pad volume. Turn the block off to stop it." };
-            const int t = juce::jlimit (0, 5, (int) processor.apvts.getRawParameterValue (ids::spcMode)->load());
+                "Freeze: each new note is held forever under what you play (a pad from your guitar). Rise = crossfade to the next frozen note, Mix = pad volume. Turn the block off to stop it.",
+                "Ring Mod: bell-like, metallic tones (sums and differences of your note and a carrier). Fixed = the carrier stays at Freq (low Freq = a choppy tremolo, high = robot bells). Follow note = the carrier follows what you play times Ratio, so it stays musical (2.0 = octave, 1.5 = fifth). Tone tames the fizz." };
+            const int t = juce::jlimit (0, 6, (int) processor.apvts.getRawParameterValue (ids::spcMode)->load());
             hint = tips[t];
+            updateRingKnobs();
             repaint();
         }
         if (selection.kind == Selection::Kind::module && selection.module == ModuleId::drive)
@@ -538,7 +561,7 @@ private:
                     auto* tap = addHeaderButton ("Tap", 80);
                     tap->onClick = [this] { tapTempo(); };
                     addKnob (ids::dlyTime); addKnob (ids::dlyFeedback); addKnob (ids::dlyMix);
-                    addKnob (ids::dlyTone); addKnob (ids::dlyMod);
+                    addKnob (ids::dlyTone); addKnob (ids::dlyMod); addKnob (ids::dlyDuck);
                     break;
                 }
                 case ModuleId::reverb:
@@ -579,7 +602,9 @@ private:
                     addModeKnob (ids::pitKey, ids::pitMode, { 3 });
                     addModeKnob (ids::pitScale, ids::pitMode, { 3 });
                     addModeKnob (ids::pitInterval, ids::pitMode, { 3 });
-                    addModeKnob (ids::pitMix, ids::pitMode, { 1, 2, 3 });
+                    addModeKnob (ids::pitBend, ids::pitMode, { 4 });
+                    addModeKnob (ids::pitBendTo, ids::pitMode, { 4 });
+                    addModeKnob (ids::pitMix, ids::pitMode, { 1, 2, 3, 4 });
                     break;
                 case ModuleId::match:
                 {
@@ -607,13 +632,16 @@ private:
                     addModeKnob (ids::spcAttack, ids::spcMode, { 1 });
                     addModeKnob (ids::spcBody, ids::spcMode, { 3 });
                     addModeKnob (ids::spcBuzz, ids::spcMode, { 4 });
-                    addModeKnob (ids::spcTone, ids::spcMode, { 1, 3, 4 });
+                    addModeKnob (ids::spcCarrier, ids::spcMode, { 6 });
+                    addModeKnob (ids::spcFreq, ids::spcMode, { 6 });
+                    addModeKnob (ids::spcRatio, ids::spcMode, { 6 });
+                    addModeKnob (ids::spcTone, ids::spcMode, { 1, 3, 4, 6 });
                     addModeKnob (ids::spcGlide, ids::spcMode, { 1 });
                     addModeKnob (ids::spcWow, ids::spcMode, { 2 });
                     addModeKnob (ids::spcFlutter, ids::spcMode, { 2 });
                     addModeKnob (ids::spcAge, ids::spcMode, { 2 });
                     addModeKnob (ids::spcNoise, ids::spcMode, { 2 });
-                    addModeKnob (ids::spcMix, ids::spcMode, { 2, 3, 4, 5 });
+                    addModeKnob (ids::spcMix, ids::spcMode, { 2, 3, 4, 5, 6 });
                     addKnob (ids::spcLevel);
                     break;
                 case ModuleId::wah:
@@ -803,6 +831,7 @@ private:
         }
         if (selection.kind != Selection::Kind::module) return;
         if (selection.module == ModuleId::pitch) { updateHarmonyKeyKnobs(); return; }
+        if (selection.module == ModuleId::special) { updateRingKnobs(); return; }
         if (selection.module == ModuleId::match)
         {
             const auto h = matchHint();

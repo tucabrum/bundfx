@@ -5,6 +5,7 @@
 #include <vector>
 #include <cstdint>
 #include "Filters.h"
+#include "PitchModule.h"
 
 namespace timbre
 {
@@ -20,16 +21,19 @@ namespace timbre
                      acompanha a nota (so os picos da onda, filtrados e ressoando numa linha curta).
       Freeze       - congela a nota: cada nota nova e gravada logo depois do ataque e fica soando
                      para sempre (graos sobrepostos em posicoes aleatorias), por baixo do que voce toca.
+      Ring Mod     - multiplica a guitarra por um seno (a portadora): somas e diferencas de frequencia,
+                     som de sino/metal. Fixed = portadora em Freq; Follow note = portadora na nota tocada
+                     vezes Ratio (detector de nota do Harmonist), entao o resultado fica musical.
     Slow Gear e Defretter detectam cada nota nova (envelope rapido subindo bem acima do lento),
     entao entram antes da distorcao, como os pedais. */
 class SpecialModule
 {
 public:
-    enum class Mode { slowGear = 0, defretter, tape, acoustic, sitar, freeze };
+    enum class Mode { slowGear = 0, defretter, tape, acoustic, sitar, freeze, ringMod };
 
     static const juce::StringArray& modeNames()
     {
-        static const juce::StringArray n { "Slow Gear", "Defretter", "Lo-fi / Tape", "Acoustic", "Sitar", "Freeze" };
+        static const juce::StringArray n { "Slow Gear", "Defretter", "Lo-fi / Tape", "Acoustic", "Sitar", "Freeze", "Ring Mod" };
         return n;
     }
 
@@ -40,6 +44,8 @@ public:
         float attack = 5.0f, tone = 5.0f, glide = 3.0f;           // Defretter
         float wow = 4.0f, flutter = 3.0f, age = 5.0f, noise = 0.0f, mixPct = 100.0f;   // Tape
         float body = 5.0f, buzz = 6.0f;                            // Acoustic, Sitar
+        float ringFreq = 330.0f, ringRatio = 1.5f;                 // Ring Mod
+        bool ringFollow = false;
         float levelDb = 0.0f;
     };
 
@@ -64,6 +70,7 @@ public:
         capLen = (int) (0.30 * sr);
         grainLen = (int) (0.12 * sr);
         for (auto& v : voices) v.buf.assign ((size_t) capLen, 0.0f);
+        tracker.prepare (sr);
         grainWin.resize ((size_t) grainLen);
         for (int j = 0; j < grainLen; ++j)
         {
@@ -101,13 +108,14 @@ public:
                 for (size_t g = 0; g < ch.size(); ++g) { ch[g].pos = (int) g * grainLen / 4; ch[g].start = 0; }
         }
         capturing = -1; capPos = 0; capDelay = 0; nextVoice = 0;
+        tracker.reset(); ringPhase = 0.0; ringHz = st.ringFreq; ringLp.reset();
     }
 
     void setParameters (const Settings& s)
     {
         const bool modeChanged = s.mode != st.mode;
         st = s;
-        st.mode = juce::jlimit (0, 5, s.mode);
+        st.mode = juce::jlimit (0, 6, s.mode);
         if (modeChanged) reset();
         applySettings();
     }
@@ -125,6 +133,7 @@ public:
             case Mode::acoustic:  processAcoustic (buffer, n, numCh); break;
             case Mode::sitar:     processSitar (buffer, n, numCh); break;
             case Mode::freeze:    processFreeze (buffer, n, numCh); break;
+            case Mode::ringMod:   processRingMod (buffer, n, numCh); break;
         }
     }
 
@@ -136,6 +145,9 @@ public:
         if (st.mode == (int) Mode::tape) return (float) (tapeBaseTarget() / sampleRate * 1000.0);
         return 0.0f;
     }
+
+    /** Frequencia atual da portadora do Ring Mod (Hz), para testes e para a tela. */
+    float getRingHz() const noexcept { return ringHz; }
 
 private:
     //--------------------------------------------------------------------------
@@ -180,10 +192,13 @@ private:
         envRel = std::exp (-1.0f / (0.15f * (float) sampleRate));
         // Freeze: Rise = tempo de troca de uma nota congelada para a outra
         fadeStep = 1.0f / (float) std::max (1.0, st.riseMs * 0.001 * sampleRate);
+        // Ring Mod: Tone fecha o agudo aspero do produto; portadora desliza ~15 ms entre notas
+        ringLp.set (T::lowPass, sampleRate, expMap (top, 1500.0f, 16000.0f), 0.7f);
+        ringGlide = std::exp (-1.0f / (0.015f * (float) sampleRate));
 
         level.setTargetValue (dbToGain (st.levelDb));
         const bool usesMix = st.mode == (int) Mode::tape || st.mode == (int) Mode::acoustic || st.mode == (int) Mode::sitar
-                          || st.mode == (int) Mode::freeze;
+                          || st.mode == (int) Mode::freeze || st.mode == (int) Mode::ringMod;
         mix.setTargetValue (usesMix ? juce::jlimit (0.0f, 1.0f, st.mixPct / 100.0f) : 1.0f);
     }
 
@@ -450,6 +465,35 @@ private:
         }
     }
 
+    void processRingMod (juce::AudioBuffer<float>& b, int n, int numCh)
+    {
+        const double twoPi = juce::MathConstants<double>::twoPi;
+        for (int i = 0; i < n; ++i)
+        {
+            float target = st.ringFreq;
+            if (st.ringFollow)
+            {
+                tracker.push (monoIn (b, numCh, i));
+                const float m = tracker.getMidi();
+                // sem nota clara (pausa, acorde): segura a ultima portadora
+                if (m > 0.0f) lastNoteHz = 440.0f * std::exp2 ((m - 69.0f) / 12.0f);
+                target = juce::jlimit (20.0f, 8000.0f, lastNoteHz * st.ringRatio);
+            }
+            ringHz = target + ringGlide * (ringHz - target);
+            ringPhase += twoPi * (double) ringHz / sampleRate;
+            if (ringPhase > twoPi) ringPhase -= twoPi;
+            // o produto tem metade da potencia do original: x1,41 deixa o volume parecido
+            const float car = 1.41f * (float) std::sin (ringPhase);
+            const float m = mix.getNextValue(), lvl = level.getNextValue();
+            for (int c = 0; c < numCh; ++c)
+            {
+                const float dry = b.getSample (c, i);
+                const float wet = ringLp.process (dry * car, c);
+                b.setSample (c, i, (dry * (1.0f - m) + wet * m) * lvl);
+            }
+        }
+    }
+
     int randomStart() noexcept { return (int) ((rng = rng * 1664525u + 1013904223u) >> 8) % std::max (1, capLen - grainLen); }
 
     /** Leitura com interpolacao cubica (Hermite), delay em amostras (>= 2). */
@@ -526,6 +570,12 @@ private:
     std::vector<float> grainWin;
     int capLen = 1, grainLen = 1, capturing = -1, capPos = 0, capDelay = 0, nextVoice = 0;
     float fadeStep = 0.001f;
+
+    // Ring Mod
+    PitchTracker tracker;
+    Biquad ringLp;
+    double ringPhase = 0.0;
+    float ringHz = 330.0f, ringGlide = 0.99f, lastNoteHz = 220.0f;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> level { 1.0f };
     juce::SmoothedValue<float> mix { 1.0f };
