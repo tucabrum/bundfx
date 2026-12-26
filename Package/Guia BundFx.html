@@ -101,6 +101,15 @@
   </ol>
   <p>A barra de baixo mostra o atraso total (<i>latency</i>) e o uso de CPU. Abaixo de ~12 ms fica bem natural para tocar. O BundFx lembra a configuração na próxima vez.</p>
   <p>Se a guitarra está só num lado (entrada 1 ou 2), clique no bloco <b>INPUT</b> e escolha o canal certo (Left, Right ou Sum).</p>
+  <h3 id="me80">BOSS ME-80: ouça só o BundFx</h3>
+  <p>Ligada no USB, a ME-80 pode mandar o próprio som direto para os fones, sem passar pelo computador. Aí você ouve dois sons ao mesmo tempo: o da ME-80, na hora, e o do BundFx, que volta do PC alguns milissegundos depois. Fica parecendo o som seco da guitarra (DI) por baixo, ou um som “dobrado”. Aparece mais nos presets que mudam a nota, como o Whammy (ex.: <b>83 Seven Nation Armchair</b>). A gravação do BundFx sai limpa, porque esse som não passa por ele.</p>
+  <p>Nos ajustes de sistema da ME-80, na parte de <b>USB</b> (no próprio pedal ou no <b>BOSS TONE STUDIO for ME-80</b>):</p>
+  <ul>
+    <li><b>USB DIRECT MONITOR: OFF</b>: a ME-80 deixa de tocar o som dela nos fones e na saída de amp; você ouve só o que volta do BundFx.</li>
+    <li><b>USB LOOPBACK: OFF</b>: o som do computador não volta para a entrada (senão ele vai junto para gravações e transmissões).</li>
+    <li>Se existir a opção <b>USB DRY REC</b>, deixe a ME-80 mandar a guitarra <b>sem os efeitos dela</b>: quem faz o som é o BundFx.</li>
+  </ul>
+  <div class="box tip">Isso vale para qualquer simulador de amp no computador: desligue o “direct monitor” da interface e ouça só o software. Se ainda sobrar um pouco de som seco, é o som acústico das cordas no ar: fones fechados e um volume um pouco maior resolvem.</div>
 
   <h2 id="tour">5. Tour pela tela</h2>
   <h3>A cadeia de sinal</h3>
@@ -279,6 +288,7 @@
     <tr><td><b>Sem som</b></td><td>Confira em Audio settings se a entrada está marcada e se a saída é a da interface. Veja se o medidor INPUT se mexe quando você toca. Confira o volume do bloco OUTPUT.</td></tr>
     <tr><td><b>Estalos / chiado picotado</b></td><td>Aumente o buffer (256). Feche programas pesados. Use o driver ASIO, não o áudio do Windows.</td></tr>
     <tr><td><b>Atraso ao tocar</b></td><td>Use ASIO e buffer 128 ou menos. Ouça pela saída da interface. O Pitch no modo “Quality” acrescenta ~46 ms; para tocar ao vivo use “Low latency”.</td></tr>
+    <tr><td><b>Som seco ou “dobrado” por baixo</b></td><td>A interface está tocando a guitarra direto nos fones, além do BundFx. Na ME-80: <b>USB DIRECT MONITOR: OFF</b> (veja <a href="#me80">BOSS ME-80: ouça só o BundFx</a>). Em outras interfaces, desligue o “direct monitor” ou o botão de mix entre entrada e computador.</td></tr>
     <tr><td><b>Microfonia</b></td><td>A entrada está pegando o microfone do PC: em Audio settings, escolha a entrada da interface.</td></tr>
     <tr><td><b>Som baixo ou alto demais</b></td><td>Ajuste o <b>Input gain</b> (bloco INPUT): o medidor deve ficar no verde/amarelo nas palhetadas fortes. O volume final fica no bloco OUTPUT; há um limitador de proteção na saída.</td></tr>
     <tr><td><b>Pedal MIDI não responde</b></td><td>Abra a janela MIDI: a linha “Last received” mostra se o sinal está chegando. Confira se a entrada MIDI está marcada.</td></tr>
