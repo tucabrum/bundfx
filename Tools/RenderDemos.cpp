@@ -9,6 +9,7 @@
 #include <map>
 #include "Engine/GuitarProcessor.h"
 #include "UI/MainComponent.h"
+#include "Engine/RecordingExport.h"
 
 using namespace timbre;
 
@@ -2427,7 +2428,7 @@ static int runPracticeTests (const juce::StringArray& args)
             detail << v.a << (r ? " > " : " <= ") << v.b << "  ";
         }
         check (ok, detail.trim());
-        check (UpdateChecker::currentVersion() == "0.16.2", "versao deste build: " + UpdateChecker::currentVersion()
+        check (UpdateChecker::currentVersion() == "0.16.3", "versao deste build: " + UpdateChecker::currentVersion()
                                                              + (UpdateChecker::isConfigured() ? ", repositorio " + UpdateChecker::repo() : ", repositorio ainda nao configurado"));
     }
 
@@ -3605,6 +3606,120 @@ static int runMatchTests (const juce::StringArray& args)
     return failures;
 }
 
+// Exportar gravacao em MP3: tamanho, duracao, taxa, nivel, conversao de taxa e cancelamento
+static int runExportTests (const juce::StringArray&)
+{
+    int failures = 0;
+    auto expect = [&failures] (bool ok, const juce::String& what)
+    {
+        std::cout << (ok ? "  ok    " : "  FALHA ") << what << "\n";
+        if (! ok) ++failures;
+    };
+
+    const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BundFxExportTest");
+    dir.deleteRecursively();
+    dir.createDirectory();
+    struct Cleanup { juce::File f; ~Cleanup() { f.deleteRecursively(); } } cleanup { dir };
+
+    auto writeWav = [] (const juce::File& f, double rate, int channels, double seconds, std::initializer_list<std::pair<float, float>> tones)
+    {
+        juce::AudioBuffer<float> b (channels, (int) (rate * seconds));
+        int c = 0;
+        for (auto [hz, amp] : tones)
+        {
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                b.setSample (c, i, amp * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / rate));
+            if (++c >= channels) break;
+        }
+        std::unique_ptr<juce::OutputStream> os (f.createOutputStream());
+        auto w = juce::WavAudioFormat().createWriterFor (os, juce::AudioFormatWriterOptions{}.withSampleRate (rate)
+                                                                 .withNumChannels (channels).withBitsPerSample (24));
+        return w != nullptr && w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    };
+
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    auto rmsDb = [] (juce::AudioFormatReader& r, int ch)
+    {
+        const int start = (int) (r.sampleRate * 0.5), n = (int) (r.sampleRate * 1.0);
+        juce::AudioBuffer<float> b ((int) r.numChannels, n);
+        r.read (&b, 0, n, start, true, true);
+        return juce::Decibels::gainToDecibels (b.getRMSLevel (ch, 0, n));
+    };
+    auto partialsLeft = [&dir] { return dir.findChildFiles (juce::File::findFiles, false, "*.exporting.mp3").size(); };
+
+    std::cout << "Exportar MP3\n";
+
+    // gravacao normal da ME-80: estereo, 44,1 kHz, 24 bits
+    {
+        const auto wav = dir.getChildFile ("BundFx_test.wav");
+        expect (writeWav (wav, 44100.0, 2, 4.0, { { 220.0f, 0.5f }, { 330.0f, 0.25f } }), "WAV de teste criado");
+        float last = 0.0f; int calls = 0;
+        const auto r = timbre::RecordingExport::toMp3 (wav, timbre::RecordingExport::mp3For (wav), [&] (float p) { last = p; ++calls; return true; });
+        expect (r.ok && r.kbps == 256, "estereo 44,1 kHz exportado a " + juce::String (r.kbps) + " kbps" + (r.ok ? juce::String() : ": " + r.error));
+        expect (r.file == dir.getChildFile ("BundFx_test.mp3") && r.file.existsAsFile(), "MP3 ao lado do WAV, mesmo nome");
+        expect (r.bytes > 0 && r.bytes * 5 < r.sourceBytes,
+                "bem menor: " + juce::File::descriptionOfSizeInBytes (r.bytes) + " contra " + juce::File::descriptionOfSizeInBytes (r.sourceBytes)
+                + " (" + juce::String ((double) r.sourceBytes / juce::jmax<juce::int64> (1, r.bytes), 1) + "x)");
+        expect (calls > 10 && std::abs (last - 1.0f) < 1.0e-4f, "progresso chega a 100% (" + juce::String (calls) + " avisos)");
+        expect (partialsLeft() == 0, "nenhum arquivo provisorio sobrando");
+        std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (r.file));
+        expect (rd != nullptr, "MP3 legivel");
+        if (rd != nullptr)
+        {
+            const double secs = (double) rd->lengthInSamples / rd->sampleRate;
+            expect (std::abs (rd->sampleRate - 44100.0) < 1.0 && rd->numChannels == 2, "44,1 kHz, 2 canais");
+            expect (std::abs (secs - 4.0) < 0.15, "duracao " + juce::String (secs, 3) + " s (WAV: 4 s)");
+            const float l = rmsDb (*rd, 0), rr = rmsDb (*rd, 1);
+            const float el = juce::Decibels::gainToDecibels (0.5f / std::sqrt (2.0f)), er = juce::Decibels::gainToDecibels (0.25f / std::sqrt (2.0f));
+            expect (std::abs (l - el) < 0.5f && std::abs (rr - er) < 0.5f,
+                    "nivel preservado: E " + juce::String (l - el, 2) + " dB, D " + juce::String (rr - er, 2) + " dB");
+        }
+        rd.reset();
+        // de novo por cima: substitui o MP3 anterior
+        const auto again = timbre::RecordingExport::toMp3 (wav, timbre::RecordingExport::mp3For (wav));
+        expect (again.ok && dir.findChildFiles (juce::File::findFiles, false, "*.mp3").size() == 1, "exportar de novo substitui o MP3");
+    }
+
+    // DI mono a 96 kHz (outra interface): vira 48 kHz mono
+    {
+        const auto wav = dir.getChildFile ("BundFx_test_DI.wav");
+        expect (writeWav (wav, 96000.0, 1, 2.0, { { 440.0f, 0.5f } }), "WAV mono 96 kHz criado");
+        const auto r = timbre::RecordingExport::toMp3 (wav, timbre::RecordingExport::mp3For (wav));
+        expect (r.ok && r.kbps >= 96 && r.kbps <= 160, "mono 96 kHz exportado a " + juce::String (r.kbps) + " kbps" + (r.ok ? juce::String() : ": " + r.error));
+        std::unique_ptr<juce::AudioFormatReader> rd (r.ok ? fm.createReaderFor (r.file) : nullptr);
+        if (rd != nullptr)
+        {
+            const double secs = (double) rd->lengthInSamples / rd->sampleRate;
+            expect (std::abs (rd->sampleRate - 48000.0) < 1.0 && rd->numChannels == 1, "convertido para 48 kHz, 1 canal ("
+                    + juce::String (rd->sampleRate) + " Hz, " + juce::String ((int) rd->numChannels) + " ch)");
+            expect (std::abs (secs - 2.0) < 0.15, "duracao " + juce::String (secs, 3) + " s (WAV: 2 s)");
+            const float d = rmsDb (*rd, 0) - juce::Decibels::gainToDecibels (0.5f / std::sqrt (2.0f));
+            expect (std::abs (d) < 0.5f, "nivel preservado: " + juce::String (d, 2) + " dB");
+        }
+        else expect (false, "MP3 mono legivel");
+    }
+
+    // cancelar no meio: nao sobra nada
+    {
+        const auto wav = dir.getChildFile ("BundFx_cancel.wav");
+        writeWav (wav, 44100.0, 2, 4.0, { { 220.0f, 0.5f }, { 220.0f, 0.5f } });
+        const auto r = timbre::RecordingExport::toMp3 (wav, timbre::RecordingExport::mp3For (wav), [] (float p) { return p < 0.3f; });
+        expect (! r.ok && ! timbre::RecordingExport::mp3For (wav).exists() && partialsLeft() == 0, "cancelado: nenhum MP3 nem provisorio");
+    }
+
+    // arquivo que nao e audio
+    {
+        const auto junk = dir.getChildFile ("nao_e_audio.wav");
+        junk.replaceWithText ("isto nao e um WAV");
+        const auto r = timbre::RecordingExport::toMp3 (junk, timbre::RecordingExport::mp3For (junk));
+        expect (! r.ok && r.error.isNotEmpty() && ! timbre::RecordingExport::mp3For (junk).exists(), "arquivo invalido: erro claro (" + r.error + ")");
+    }
+
+    std::cout << (failures == 0 ? "Todos os testes de exportacao passaram.\n" : "Ha testes de exportacao falhando.\n");
+    return failures;
+}
+
 int main (int argc, char* argv[])
 {
     juce::SystemStats::setApplicationCrashHandler ([] (void*)
@@ -3635,7 +3750,8 @@ int main (int argc, char* argv[])
         const int r3 = runCaptureTests (args);
         const int r4 = runCabRoomTests (args);
         const int r5 = runMatchTests (args);
-        return r != 0 ? r : (r2 != 0 ? r2 : (r3 != 0 ? r3 : (r4 != 0 ? r4 : r5)));
+        const int r6 = runExportTests (args);
+        return r != 0 ? r : (r2 != 0 ? r2 : (r3 != 0 ? r3 : (r4 != 0 ? r4 : (r5 != 0 ? r5 : r6))));
     }
     // --icon arquivo.png: icone do app (quadrado arredondado escuro com a marca), 512 px
     if (const int iconArg = args.indexOf ("--icon"); iconArg >= 0 && iconArg + 1 < args.size())
@@ -3690,6 +3806,18 @@ int main (int argc, char* argv[])
         return runCabRoomTests (args);
     if (args.contains ("--test-match"))
         return runMatchTests (args);
+    if (args.contains ("--test-export"))
+        return runExportTests (args);
+    // --export-mp3 gravacao.wav: o mesmo MP3 do botao Export MP3 (ao lado do arquivo)
+    if (const int ex = args.indexOf ("--export-mp3"); ex >= 0 && ex + 1 < args.size())
+    {
+        const auto src = juce::File::getCurrentWorkingDirectory().getChildFile (args[ex + 1]);
+        const auto r = timbre::RecordingExport::toMp3 (src, timbre::RecordingExport::mp3For (src));
+        if (! r.ok) { std::cout << "Falhou: " << r.error << "\n"; return 1; }
+        std::cout << r.file.getFullPathName() << "  " << juce::File::descriptionOfSizeInBytes (r.bytes)
+                  << " (WAV: " << juce::File::descriptionOfSizeInBytes (r.sourceBytes) << ")\n";
+        return 0;
+    }
 
     constexpr double sr = 44100.0;  // taxa da ME-80
     juce::AudioBuffer<float> di;

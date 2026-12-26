@@ -76,6 +76,8 @@ private:
     juce::int64 presetFolderStamp() const;
     void stepPreset (int delta);
     void toggleRecording();
+    void exportRecordingsAsMp3();
+    void startMp3Export (juce::Array<juce::File> files);
     void setTunerVisible (bool);
     juce::String deviceStatus() const;
 
@@ -131,10 +133,10 @@ private:
     juce::String shownPickup;
     juce::TextButton prevButton { "<" }, nextButton { ">" }, saveButton { "Save" }, saveAsButton { "Save as" },
                      deleteButton { "Delete" }, shareButton { "Share" }, tunerButton { "Tuner" }, recButton { "Record" },
-                     folderButton { "Open folder" }, audioButton { "Audio settings" },
+                     folderButton { "Open folder" }, exportButton { "Export MP3" }, audioButton { "Audio settings" },
                      undoButton { "Undo" }, redoButton { "Redo" }, aButton { "A" }, bButton { "B" },
                      stageButton { "Stage" }, midiButton { "MIDI" };
-    std::unique_ptr<juce::FileChooser> shareChooser;
+    std::unique_ptr<juce::FileChooser> shareChooser, recChooser;
     juce::int64 presetStamp = 0;   // nomes + datas da pasta de presets: mudou (arquivo copiado/apagado la fora) -> refaz a lista
     std::unique_ptr<PracticeDock> dock;
     std::unique_ptr<StageView> stage;
@@ -163,6 +165,9 @@ private:
     std::map<juce::String, std::pair<juce::int64, PresetSorting::Info>> presetInfoCache;   // arquivo -> (data, o que a ordem precisa)
     float inMeter = 0.0f, outMeter = 0.0f;
     juce::String lastStatus;
+
+    // por ultimo: some primeiro, cancelando (e esperando) uma exportacao em andamento
+    juce::ThreadPool exportPool { juce::ThreadPoolOptions{}.withThreadName ("BundFx MP3 export").withNumberOfThreads (1) };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };

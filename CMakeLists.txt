@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BundFx VERSION 0.16.2 LANGUAGES C CXX)
+project(BundFx VERSION 0.16.3 LANGUAGES C CXX)
 
 # Aviso de atualizacao: "dono/repositorio" do GitHub onde as releases sao publicadas.
 # Vazio = o app nao consulta nada (o menu de versao diz que nao esta configurado).
@@ -40,11 +40,12 @@ juce_add_gui_app(BundFx
     PRODUCT_NAME "BundFx"
     COMPANY_NAME "BundFx"
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png"
-    VERSION 0.16.2)
+    VERSION 0.16.3)
 
 target_sources(BundFx PRIVATE
     Source/Main.cpp
     Source/Engine/GuitarProcessor.cpp
+    Source/Engine/RecordingExport.cpp
     Source/UI/MainComponent.cpp)
 
 target_include_directories(BundFx PRIVATE
@@ -91,11 +92,12 @@ juce_add_plugin(BundFxPlugin
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Fx Distortion
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Resources/icon.png"
-    VERSION 0.16.2)
+    VERSION 0.16.3)
 
 target_sources(BundFxPlugin PRIVATE
     Source/Plugin/PluginEntry.cpp
     Source/Engine/GuitarProcessor.cpp
+    Source/Engine/RecordingExport.cpp
     Source/UI/MainComponent.cpp)
 
 target_include_directories(BundFxPlugin PRIVATE Source)
@@ -126,6 +128,7 @@ juce_add_console_app(BundFxRender PRODUCT_NAME "BundFxRender")
 target_sources(BundFxRender PRIVATE
     Tools/RenderDemos.cpp
     Source/Engine/GuitarProcessor.cpp
+    Source/Engine/RecordingExport.cpp
     Source/UI/MainComponent.cpp)
 
 target_include_directories(BundFxRender PRIVATE Source)

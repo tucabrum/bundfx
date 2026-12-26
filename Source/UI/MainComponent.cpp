@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "../Engine/RecordingExport.h"
 
 namespace timbre
 {
@@ -67,7 +68,7 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
     tunerPanel.onClose = [this] { setTunerVisible (false); };
 
     for (auto* b : { &prevButton, &nextButton, &saveButton, &saveAsButton, &deleteButton, &shareButton,
-                     &tunerButton, &recButton, &folderButton, &audioButton, &undoButton, &redoButton, &aButton, &bButton,
+                     &tunerButton, &recButton, &folderButton, &exportButton, &audioButton, &undoButton, &redoButton, &aButton, &bButton,
                      &stageButton, &midiButton, static_cast<juce::TextButton*> (&sortButton) })
     {
         addAndMakeVisible (b);
@@ -153,6 +154,8 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
             folder.startAsProcess();
         }
     };
+    exportButton.onClick = [this] { exportRecordingsAsMp3(); };
+    exportButton.setTooltip ("Make MP3 copies of your recordings: about 8x smaller, easy to send or keep");
     audioButton.onClick = [this] { showAudioSettings(); };
     midiButton.onClick = [this] { showMidiSettings(); };
     midiButton.setTooltip ("MIDI footswitches and controllers. Tip: right-click any knob or block to assign it.");
@@ -161,7 +164,7 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
     stageButton.setTooltip ("Stage mode: big preset names, setlists and footswitch-style pedals");
 
     // no plugin a DAW cuida do audio, da gravacao e do andamento
-    for (auto* c : std::initializer_list<juce::Component*> { &recButton, &diToggle, &audioButton, &folderButton, &stageButton })
+    for (auto* c : std::initializer_list<juce::Component*> { &recButton, &diToggle, &audioButton, &folderButton, &exportButton, &stageButton })
         c->setVisible (standalone);
 
     if (standalone)
@@ -761,6 +764,116 @@ void MainComponent::toggleRecording()
     diToggle.setEnabled (false);
 }
 
+namespace
+{
+    /** Converte as gravacoes escolhidas, uma por vez, fora da thread da interface. */
+    struct Mp3ExportJob : juce::ThreadPoolJob
+    {
+        struct Summary { juce::Array<juce::File> made; juce::StringArray errors; juce::int64 before = 0, after = 0; };
+
+        Mp3ExportJob (juce::Array<juce::File> f, std::function<void (float)> p, std::function<void (const Summary&)> d)
+            : juce::ThreadPoolJob ("BundFx MP3 export"), files (std::move (f)), onProgress (std::move (p)), onDone (std::move (d)) {}
+
+        JobStatus runJob() override
+        {
+            Summary s;
+            for (int i = 0; i < files.size(); ++i)
+            {
+                const auto& f = files.getReference (i);
+                const auto r = RecordingExport::toMp3 (f, RecordingExport::mp3For (f), [&] (float p)
+                {
+                    onProgress (((float) i + p) / (float) files.size());
+                    return ! shouldExit();
+                });
+                if (shouldExit()) return jobHasFinished;
+                if (r.ok) { s.made.add (r.file); s.before += r.sourceBytes; s.after += r.bytes; }
+                else s.errors.add (f.getFileName() + ": " + r.error);
+            }
+            onDone (s);
+            return jobHasFinished;
+        }
+
+        juce::Array<juce::File> files;
+        std::function<void (float)> onProgress;
+        std::function<void (const Summary&)> onDone;
+    };
+}
+
+void MainComponent::exportRecordingsAsMp3()
+{
+    if (exportPool.getNumJobs() > 0) { recLabel.setText ("Still exporting the last MP3s...", juce::dontSendNotification); return; }
+
+    auto folder = GuitarProcessor::getRecordingsFolder();
+    folder.createDirectory();
+    const auto last = processor.getLastRecording();
+    // a ultima gravacao ja vem escolhida: Stop, Export MP3, Open
+    const auto start = (last.existsAsFile() && ! processor.isRecording()) ? last : folder;
+    recChooser = std::make_unique<juce::FileChooser> ("Export recordings as MP3 (you can pick several)", start, "*.wav;*.flac;*.aif;*.aiff");
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+    recChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                                 | juce::FileBrowserComponent::canSelectMultipleItems,
+                             [safe] (const juce::FileChooser& fc)
+                             {
+                                 if (safe != nullptr && ! fc.getResults().isEmpty()) safe->startMp3Export (fc.getResults());
+                             });
+}
+
+void MainComponent::startMp3Export (juce::Array<juce::File> files)
+{
+    // o arquivo que ainda esta sendo gravado fica de fora (e o DI dele)
+    if (processor.isRecording())
+    {
+        const auto busy = processor.getLastRecording().getFileNameWithoutExtension();
+        files.removeIf ([&busy] (const juce::File& f) { return f.getFileNameWithoutExtension().startsWith (busy); });
+        if (files.isEmpty()) { recLabel.setText ("Stop the recording before exporting it", juce::dontSendNotification); return; }
+    }
+
+    exportButton.setEnabled (false);
+    recLabel.setText ("Exporting MP3...", juce::dontSendNotification);
+    juce::Component::SafePointer<MainComponent> safe (this);
+    auto lastShown = std::make_shared<std::atomic<int>> (-1);
+
+    auto progress = [safe, lastShown] (float p)
+    {
+        const int pct = juce::jlimit (0, 99, (int) (p * 100.0f));
+        if (lastShown->exchange (pct) == pct) return;
+        juce::MessageManager::callAsync ([safe, pct]
+        {
+            if (safe != nullptr && ! safe->processor.isRecording())
+                safe->recLabel.setText ("Exporting MP3...  " + juce::String (pct) + "%", juce::dontSendNotification);
+        });
+    };
+
+    auto done = [safe] (const Mp3ExportJob::Summary& s)
+    {
+        juce::MessageManager::callAsync ([safe, s]
+        {
+            if (safe == nullptr) return;
+            safe->exportButton.setEnabled (true);
+            const auto size = [] (juce::int64 b) { return juce::File::descriptionOfSizeInBytes (b); };
+            if (! s.made.isEmpty())
+            {
+                const double ratio = s.after > 0 ? (double) s.before / (double) s.after : 0.0;
+                juce::String msg = s.made.size() == 1 ? "Exported " + s.made[0].getFileName() + " (" + size (s.after)
+                                                      : "Exported " + juce::String (s.made.size()) + " MP3s (" + size (s.after);
+                if (ratio >= 1.5) msg << ", " << juce::roundToInt (ratio) << "x smaller";
+                safe->recLabel.setText (msg + ")", juce::dontSendNotification);
+                s.made[0].revealToUser();   // pronto para arrastar no WhatsApp/e-mail
+            }
+            else safe->recLabel.setText ("MP3 export failed", juce::dontSendNotification);
+
+            if (! s.errors.isEmpty())
+                juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon)
+                                                  .withTitle ("Export MP3")
+                                                  .withMessage ("Could not export:\n\n" + s.errors.joinIntoString ("\n"))
+                                                  .withButton ("OK").withAssociatedComponent (safe.getComponent()), nullptr);
+        });
+    };
+
+    exportPool.addJob (new Mp3ExportJob (std::move (files), progress, done), true);
+}
+
 void MainComponent::setTunerVisible (bool shouldShow)
 {
     tunerPanel.setVisible (shouldShow);
@@ -880,7 +993,8 @@ void MainComponent::resized()
     if (standalone)
     {
         place (audioButton, bottom, 120, false);
-        place (folderButton, bottom, 104, false, 16);
+        place (folderButton, bottom, 104, false);
+        place (exportButton, bottom, 100, false, 16);
     }
     if (versionButton != nullptr)
     {
