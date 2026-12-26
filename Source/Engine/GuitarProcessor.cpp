@@ -1848,7 +1848,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 32;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81
+    constexpr int kFactoryVersion = 33;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81. v33: Whammy, Ring Mod e Ducking, 82-91
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -1914,6 +1914,12 @@ namespace
             { "78 Fish You Were Here", "any:neck" },      { "79 Hoppy Pollo", "any:neck" },
             { "80 Rock This Gown", "any:bridge;hollow body" },
             { "81 Master of Muppets", "hb:bridge" },
+            { "82 Killing in the Mane", "hb:bridge" },    { "83 Seven Nation Armchair", "any:bridge" },
+            { "84 Supermassive Black Mole", "hb:bridge" }, { "85 Wok", "hb:bridge" },
+            { "86 Armadillo by Morning", "sc:bridge;Tele" },
+            { "87 Pearanoid", "hb:bridge" },              { "88 Shells Bells", "hb:bridge" },
+            { "89 Slow Dancing in a Burning Broom", "sc:neck" },
+            { "90 For the Love of Cod", "hb:neck" },      { "91 Still Got the Brews", "hb:neck" },
         };
         return list;
     }
@@ -1925,6 +1931,10 @@ namespace
         const ChainOrder fuzzFirst { ModuleId::pitch, ModuleId::comp, ModuleId::wah, ModuleId::drive, ModuleId::od, ModuleId::eq2,
                                      ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod, ModuleId::mod2,
                                      ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
+        // Whammy depois do fuzz: o fuzz recebe a guitarra direto e o pitch transpoe o som ja distorcido
+        const ChainOrder pitchAfterDrive { ModuleId::comp, ModuleId::wah, ModuleId::special, ModuleId::od, ModuleId::drive, ModuleId::pitch,
+                                           ModuleId::eq2, ModuleId::amp, ModuleId::cab, ModuleId::match, ModuleId::eq, ModuleId::mod,
+                                           ModuleId::mod2, ModuleId::delay, ModuleId::delay2, ModuleId::reverb };
         return {
             { "01 Crystal Clean", {
                 { "out_level", -5.0f },
@@ -2730,6 +2740,112 @@ namespace
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 6 } }, std, 32,
               { { "Riff", {} },
                 { "Solo", { { "amp_gain", 8.0f }, { "dly_on", 1 }, { "out_level", -5.5f } } } } },
+            // ---- v33: Whammy, Ring Mod e Ducking em destaque ----
+            // Rap metal: JCM800 com medios, Whammy pronto para o pedal de expressao (MIDI learn no Pedal);
+            // a cena Solo deixa o pedal no fim (uma oitava acima) e liga o delay.
+            { "82 Killing in the Mane", {
+                { "out_level", -8.1f }, { "gate_thresh", -55.0f },
+                { "pit_on", 1 }, { "pit_mode", 4 }, { "pit_bend", 0 }, { "pit_bendto", 12 }, { "pit_mix", 100 },
+                { "amp_channel", 9 }, { "amp_gain", 6.0f }, { "amp_bass", 5.0f }, { "amp_mid", 7.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 0 }, { "dly_mode", 0 }, { "dly_time", 320 }, { "dly_feedback", 20 }, { "dly_mix", 14 }, { "dly_duck", 5.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 6 } }, std, 33,
+              { { "Riff", {} },
+                { "Solo", { { "pit_bend", 100 }, { "dly_on", 1 }, { "out_level", -4.1f } } } } },
+            // Garage rock: Whammy uma oitava abaixo (o riff que parece baixo) num Big Muff e num Twin limpo.
+            // No refrao, a guitarra na altura normal.
+            { "83 Seven Nation Armchair", {
+                { "out_level", -3.2f },
+                { "pit_on", 1 }, { "pit_mode", 4 }, { "pit_bend", 100 }, { "pit_bendto", -12 }, { "pit_mix", 100 },
+                { "drv_on", 1 }, { "drv_type", 3 }, { "drv_gain", 6.5f }, { "drv_tone", 5.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 5 }, { "amp_gain", 4.5f }, { "amp_bass", 5.5f }, { "amp_mid", 6.0f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 70.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, std, 33,
+              { { "Riff", {} },
+                { "Chorus", { { "pit_on", 0 }, { "out_level", -3.0f } } } } },
+            // Rock espacial: fuzz que corta (gated) e, depois dele, o Whammy somando uma oitava acima.
+            { "84 Supermassive Black Mole", {
+                { "out_level", -8.5f }, { "gate_thresh", -55.0f },
+                { "drv_on", 1 }, { "drv_type", 7 }, { "drv_gain", 7.0f }, { "drv_tone", 6.0f }, { "drv_level", 0.0f },
+                { "pit_on", 1 }, { "pit_mode", 4 }, { "pit_bend", 100 }, { "pit_bendto", 12 }, { "pit_mix", 50 },
+                { "amp_channel", 1 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.9f }, { "rev_mix", 8 } }, pitchAfterDrive, 33 },
+            // Groove metal: high-gain sem medios e gate apertado; no solo, o Whammy grita uma oitava acima.
+            { "85 Wok", {
+                { "out_level", -7.2f }, { "gate_thresh", -50.0f },
+                { "pit_on", 1 }, { "pit_mode", 4 }, { "pit_bend", 0 }, { "pit_bendto", 12 }, { "pit_mix", 100 },
+                { "amp_channel", 13 }, { "amp_gain", 7.0f }, { "amp_bass", 4.5f }, { "amp_mid", 3.5f }, { "amp_treble", 6.5f },
+                { "amp_presence", 6.0f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 110.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 0 }, { "dly_mode", 0 }, { "dly_time", 380 }, { "dly_feedback", 25 }, { "dly_mix", 14 }, { "dly_duck", 6.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 6 } }, std, 33,
+              { { "Riff", {} },
+                { "Solo", { { "pit_bend", 100 }, { "dly_on", 1 }, { "out_level", -3.6f } } } } },
+            // Country: Tele limpa, compressor, slapback e mola; o Pedal (com MIDI learn) sobe o acorde um tom,
+            // como as dobras de uma pedal steel.
+            { "86 Armadillo by Morning", {
+                { "out_level", -6.6f },
+                { "pit_on", 1 }, { "pit_mode", 4 }, { "pit_bend", 0 }, { "pit_bendto", 2 }, { "pit_mix", 100 },
+                { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 8.0f }, { "cmp_blend", 60 },
+                { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 4.5f }, { "amp_mid", 5.5f }, { "amp_treble", 7.0f },
+                { "amp_presence", 6.5f }, { "amp_master", 5.5f },
+                { "cab_model", 1 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 9500.0f }, { "cab_micpos", 25.0f },
+                { "dly_on", 1 }, { "dly_mode", 3 }, { "dly_time", 120 }, { "dly_feedback", 10 }, { "dly_mix", 20 },
+                { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 1.5f }, { "rev_mix", 14 } }, std, 33 },
+            // Doom de 1970: treble booster num Plexi; no solo, o ring modulator seguindo a nota (portadora 2x).
+            { "87 Pearanoid", {
+                { "out_level", -5.3f },
+                { "spc_on", 0 }, { "spc_mode", 6 }, { "spc_carrier", 1 }, { "spc_ratio", 2.0f }, { "spc_tone", 5.0f }, { "spc_mix", 50 },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 5.0f }, { "od_tone", 6.0f }, { "od_level", 3.0f },
+                { "amp_channel", 8 }, { "amp_gain", 7.0f }, { "amp_bass", 5.5f }, { "amp_mid", 6.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.5f },
+                { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 8 } }, std, 33,
+              { { "Riff", {} },
+                { "Solo", { { "spc_on", 1 }, { "out_level", -2.3f } } } } },
+            // Sinos: o ring mod com portadora fixa transforma o arpejo em badaladas (cena Bells, limpo e hall);
+            // depois o crunch classico de SG num Plexi.
+            { "88 Shells Bells", {
+                { "out_level", -5.1f },
+                { "spc_on", 1 }, { "spc_mode", 6 }, { "spc_carrier", 0 }, { "spc_freq", 880.0f }, { "spc_tone", 6.0f }, { "spc_mix", 70 },
+                { "amp_channel", 0 }, { "amp_gain", 3.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 130.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.5f }, { "rev_mix", 30 } }, std, 33,
+              { { "Bells", {} },
+                { "Riff", { { "spc_on", 0 }, { "out_level", -7.8f }, { "cab_lowcut", 90.0f }, { "amp_channel", 8 }, { "amp_gain", 5.0f }, { "amp_bass", 4.5f }, { "amp_mid", 6.5f },
+                            { "amp_treble", 6.5f }, { "amp_presence", 6.0f }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 8 } } } } },
+            // Blues moderno: Strat no braco, um TS de leve num amp "boutique" e um eco que se abaixa
+            // enquanto voce toca e aparece nas pausas (Ducking).
+            { "89 Slow Dancing in a Burning Broom", {
+                { "out_level", -6.4f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 3.0f }, { "od_tone", 5.0f }, { "od_level", 3.0f },
+                { "amp_channel", 11 }, { "amp_gain", 4.0f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 5.5f },
+                { "amp_presence", 5.0f }, { "amp_master", 6.0f },
+                { "cab_model", 1 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 25 }, { "dly_mix", 25 }, { "dly_duck", 6.0f },
+                { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 16 } }, std, 33 },
+            // Lead virtuoso: muito sustain, delay longo com Ducking (as notas ficam limpas, o eco enche as pausas) e hall.
+            { "90 For the Love of Cod", {
+                { "out_level", -6.6f }, { "gate_thresh", -58.0f },
+                { "amp_channel", 2 }, { "amp_gain", 7.0f }, { "amp_bass", 4.5f }, { "amp_mid", 6.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 100.0f }, { "cab_highcut", 7500.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 460 }, { "dly_feedback", 35 }, { "dly_mix", 30 }, { "dly_duck", 7.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 3.0f }, { "rev_mix", 22 } }, std, 33 },
+            // Blues-rock de Les Paul: overdrive num Marshall com medios, delay com Ducking e hall.
+            { "91 Still Got the Brews", {
+                { "out_level", -7.2f },
+                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 4.0f }, { "od_tone", 5.5f }, { "od_level", 5.0f },
+                { "amp_channel", 8 }, { "amp_gain", 7.0f }, { "amp_bass", 4.5f }, { "amp_mid", 7.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 5.5f }, { "amp_master", 6.0f },
+                { "cab_model", 2 }, { "cab_lowcut", 90.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
+                { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 480 }, { "dly_feedback", 30 }, { "dly_mix", 25 }, { "dly_duck", 6.0f },
+                { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.5f }, { "rev_mix", 20 } }, std, 33 },
         };
     }
 }

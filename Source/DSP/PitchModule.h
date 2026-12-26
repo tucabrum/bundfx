@@ -49,6 +49,9 @@ public:
         return y;
     }
 
+    /** Depois de process(): a entrada de `samples` amostras atras (0 = a que acabou de entrar). */
+    inline float delayed (int samples) const noexcept { return buf[(size_t) ((pos - 1 - samples) & mask)]; }
+
 private:
     static inline double frac (double v) noexcept { return v - std::floor (v); }
 
@@ -478,6 +481,8 @@ public:
         const float bendGlide = std::exp (-1.0f / (0.025f * (float) sampleRate));
         // grao fixo pelo alvo: trocar de janela no meio do bend faria a leitura pular
         const float bendWin = windowMs (std::exp2 (bendTo / 12.0f));
+        // o original atrasado como a latencia informada (meio grao), para nao "adiantar" no DAW
+        const int bendDryDelay = (int) std::lround (0.5 * bendWin * 0.001 * sampleRate);
 
         for (int i = 0; i < n; ++i)
         {
@@ -487,14 +492,21 @@ public:
             if (mode == Mode::whammy)
             {
                 bendPos = bendTarget + bendGlide * (bendPos - bendTarget);
+                if (std::abs (bendPos - bendTarget) < 1.0e-5f) bendPos = bendTarget;
                 const float ratio = std::exp2 (bendPos * bendTo / 12.0f);
+                // pedal de volta ao 0: os graos param onde estavam, as vezes no meio da troca, e somariam duas
+                // copias atrasadas (filtro pente, ate -3 dB). Perto do 0 (0,25 st de curso) passa o original,
+                // com o mesmo atraso da latencia.
+                const float moved = juce::jlimit (0.0f, 1.0f, std::abs (bendPos * bendTo) * 4.0f);
                 // Mix 100% = so a nota dobrada (o pedal classico); abaixo disso soma o original
                 for (int c = 0; c < chans; ++c)
                 {
                     float* ch = c == 0 ? L : R;
                     const float x = ch[i];
                     const float wet = grains[(size_t) c][0].process (x, ratio, bendWin);
-                    ch[i] = (1.0f - mix) * x + mix * wet;
+                    const float still = grains[(size_t) c][0].delayed (bendDryDelay);
+                    const float shifted = still + moved * (wet - still);
+                    ch[i] = (1.0f - mix) * x + mix * shifted;
                 }
                 if (R != nullptr && chans == 1) R[i] = L[i];
                 continue;
