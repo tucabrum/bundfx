@@ -68,7 +68,7 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
 
     for (auto* b : { &prevButton, &nextButton, &saveButton, &saveAsButton, &deleteButton, &shareButton,
                      &tunerButton, &recButton, &folderButton, &audioButton, &undoButton, &redoButton, &aButton, &bButton,
-                     &stageButton, &midiButton })
+                     &stageButton, &midiButton, static_cast<juce::TextButton*> (&sortButton) })
     {
         addAndMakeVisible (b);
         b->setWantsKeyboardFocus (false);   // as teclas de atalho ficam com a janela
@@ -112,6 +112,7 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
         const int idx = presetBox.getSelectedItemIndex();
         if (juce::isPositiveAndBelow (idx, presetFiles.size()) && presets.load (presetFiles[idx]))
         {
+            noteRecentPreset (presets.currentName);
             chainView.repaint();
             paramPanel.show (chainView.getSelection());
             // "Scene 4: Big lead" era do preset anterior (o novo abre na cena 1)
@@ -133,6 +134,9 @@ MainComponent::MainComponent (GuitarProcessor* pluginProcessor)
     deleteButton.onClick = [this] { deletePreset(); };
     shareButton.onClick = [this] { showShareMenu(); };
     shareButton.setTooltip ("Import presets from friends, or export yours (IRs and captures go along)");
+    sortButton.onClick = [this] { showSortMenu(); };
+    sortButton.setColour (juce::TextButton::buttonOnColourId, colours::abOn);
+    sortButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
 
     tunerButton.setClickingTogglesState (true);
     tunerButton.onClick = [this] { setTunerVisible (tunerButton.getToggleState()); };
@@ -436,17 +440,90 @@ juce::int64 MainComponent::presetFolderStamp() const
 void MainComponent::refreshPresetList()
 {
     presetStamp = presetFolderStamp();
-    presetFiles = presets.getPresetFiles();
+    presetFilesByNumber = presets.getPresetFiles();
+    const auto sort = presetSort();
+
+    // amp, captador e "meus" vem de dentro do arquivo: le so os que mudaram desde a ultima vez
+    const bool needsContent = sort == PresetSort::amp || sort == PresetSort::pickup || sort == PresetSort::mine;
+    std::vector<PresetSorting::Info> infos;
+    std::map<juce::String, std::pair<juce::int64, PresetSorting::Info>> cache;
+    for (const auto& f : presetFilesByNumber)
+    {
+        PresetSorting::Info info;
+        info.file = f;
+        info.name = f.getFileNameWithoutExtension();
+        if (needsContent)
+        {
+            const auto stamp = f.getLastModificationTime().toMilliseconds();
+            const auto it = presetInfoCache.find (f.getFileName());
+            info = it != presetInfoCache.end() && it->second.first == stamp ? it->second.second : PresetSorting::read (f);
+            cache[f.getFileName()] = { stamp, info };
+        }
+        infos.push_back (std::move (info));
+    }
+    if (needsContent) presetInfoCache = std::move (cache);
+
+    // os titulos dos grupos nao contam no indice da caixa: o indice continua igual ao de presetFiles
+    presetFiles.clearQuick();
     presetBox.clear (juce::dontSendNotification);
     int selected = -1;
-    for (int i = 0; i < presetFiles.size(); ++i)
+    const auto recent = juce::StringArray::fromLines (appProperties.getUserSettings()->getValue ("recentPresets"));
+    for (const auto& group : PresetSorting::sort (std::move (infos), sort, recent))
     {
-        const auto name = presetFiles[i].getFileNameWithoutExtension();
-        presetBox.addItem (name, i + 1);
-        if (name == presets.currentName) selected = i;
+        if (group.heading.isNotEmpty()) presetBox.addSectionHeading (group.heading);
+        for (const auto& info : group.items)
+        {
+            presetFiles.add (info.file);
+            presetBox.addItem (info.name, presetFiles.size());
+            if (info.name == presets.currentName) selected = presetFiles.size() - 1;
+        }
     }
     if (selected >= 0) presetBox.setSelectedItemIndex (selected, juce::dontSendNotification);
     else presetBox.setText (presets.currentName, juce::dontSendNotification);
+
+    sortButton.setToggleState (sort != PresetSort::number, juce::dontSendNotification);
+    sortButton.setTooltip ("Sort the preset list (now: " + PresetSorting::modeName (sort) + ")");
+}
+
+PresetSort MainComponent::presetSort()
+{
+    return PresetSorting::fromInt (appProperties.getUserSettings()->getIntValue ("presetSort", 0));
+}
+
+void MainComponent::showSortMenu()
+{
+    const auto current = presetSort();
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Sort presets by");
+    const auto& modes = PresetSorting::modes();
+    for (size_t i = 0; i < modes.size(); ++i)
+        menu.addItem ((int) i + 1, modes[i].second, true, modes[i].first == current);
+    menu.addSeparator();
+    menu.addItem (-1, "MIDI Program Change keeps following the numbers", false, false);
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sortButton), [safe] (int r)
+    {
+        if (safe == nullptr || ! juce::isPositiveAndBelow (r - 1, (int) PresetSorting::modes().size())) return;
+        const auto mode = PresetSorting::modes()[(size_t) r - 1].first;
+        auto* s = safe->appProperties.getUserSettings();
+        s->setValue ("presetSort", (int) mode);
+        s->saveIfNeeded();
+        safe->refreshPresetList();
+        safe->recLabel.setText ("Presets sorted by: " + PresetSorting::modeName (mode), juce::dontSendNotification);
+    });
+}
+
+void MainComponent::noteRecentPreset (const juce::String& name)
+{
+    if (name.isEmpty()) return;
+    auto* s = appProperties.getUserSettings();
+    auto recent = juce::StringArray::fromLines (s->getValue ("recentPresets"));
+    recent.removeEmptyStrings();
+    recent.removeString (name);
+    recent.insert (0, name);
+    recent.removeRange (200, recent.size());
+    s->setValue ("recentPresets", recent.joinIntoString ("\n"));
 }
 
 void MainComponent::stepPreset (int delta)
@@ -782,12 +859,13 @@ void MainComponent::resized()
     place (tunerButton, top, 80, false, 18);
     if (standalone) place (stageButton, top, 76, false);
 
-    const int fixedLeft = 34 + 34 + 64 + 84 + 70 + 64 + 18 + 62 + 62 + 18 + 38 + 38 + 8 * 7;
+    const int fixedLeft = 34 + 34 + 34 + 64 + 84 + 70 + 64 + 18 + 62 + 62 + 18 + 38 + 38 + 8 * 8;
     const int boxW = juce::jlimit (150, 260, top.getWidth() - fixedLeft);
     place (prevButton, top, 34, true);
     place (presetBox, top, boxW, true);
     pickupBadge.setBounds (presetBox.getRight() - 30 - 24, presetBox.getY(), 24, presetBox.getHeight());
     place (nextButton, top, 34, true);
+    place (sortButton, top, 34, true);
     place (saveButton, top, 64, true);
     place (saveAsButton, top, 84, true);
     place (deleteButton, top, 70, true);
@@ -1097,8 +1175,8 @@ void MainComponent::selectProgram (int program)
             loadPresetNamed (activeSetlist.songs[(size_t) program].preset);
         }
     }
-    else if (juce::isPositiveAndBelow (program, presetFiles.size()))
-        presetBox.setSelectedItemIndex (program, juce::sendNotificationSync);
+    else if (juce::isPositiveAndBelow (program, presetFilesByNumber.size()))
+        loadPresetNamed (presetFilesByNumber[program].getFileNameWithoutExtension());   // pelo numero, qualquer que seja a ordem da lista
     updateStage();
 }
 
