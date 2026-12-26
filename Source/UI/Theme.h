@@ -42,6 +42,7 @@ namespace colours
             case ModuleId::delay:  return juce::Colour (0xff3fb6e0);
             case ModuleId::reverb: return juce::Colour (0xff3ecf8e);
             case ModuleId::match:  return juce::Colour (0xfff08a5d);
+            case ModuleId::special: return juce::Colour (0xffb39ddb);
             // segundas copias: a cor do original, mais clara (da para ver qual e qual na cadeia)
             case ModuleId::delay2: case ModuleId::mod2: case ModuleId::eq2:
                 return forModule (baseModule (m)).interpolatedWith (juce::Colours::white, 0.35f);

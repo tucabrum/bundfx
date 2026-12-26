@@ -476,6 +476,27 @@ public:
             g.drawText (label, row, juce::Justification::centredLeft, true);
         }
 
+        const auto harmony = harmonyText();
+        if (harmony.isNotEmpty())
+        {
+            // Harmonist: tom e intervalo em uma pilula na cor do Pitch (apagada com o bloco desligado)
+            const bool on = processor.apvts.getRawParameterValue (bypassParamId (ModuleId::pitch))->load() > 0.5f;
+            const auto c = colours::forModule (ModuleId::pitch);
+            const juce::Font font (fonts::caps (14.0f));
+            const float textW = juce::GlyphArrangement::getStringWidth (font, harmony);
+            auto pill = harmonyArea.withSizeKeepingCentre (juce::jmin (harmonyArea.getWidth(), textW + 44.0f), 28.0f);
+            g.setColour (c.withAlpha (on ? 0.16f : 0.05f));
+            g.fillRoundedRectangle (pill, 14.0f);
+            g.setColour (c.withAlpha (on ? 0.7f : 0.25f));
+            g.drawRoundedRectangle (pill.reduced (0.5f), 14.0f, 1.0f);
+            auto inner = pill.reduced (14.0f, 0.0f);
+            g.fillEllipse (inner.removeFromLeft (8.0f).withSizeKeepingCentre (8.0f, 8.0f));
+            inner.removeFromLeft (8.0f);
+            g.setColour (on ? colours::text : colours::textFaint);
+            g.setFont (font);
+            g.drawText (harmony, inner, juce::Justification::centredLeft, true);
+        }
+
         if (note.isNotEmpty())
         {
             g.setColour (juce::Colour (0xfff5a623));
@@ -545,6 +566,7 @@ public:
         prevArea = centre.removeFromLeft (juce::jmin (220.0f, centre.getWidth() * 0.18f));
         nextArea = centre.removeFromRight (prevArea.getWidth());
         noteArea = centre.removeFromBottom (44.0f);
+        harmonyArea = centre.removeFromBottom (36.0f);
         pickupArea = centre.removeFromBottom (34.0f);
         nameArea = centre.withTrimmedTop (24.0f);
         tuner.setBounds (getLocalBounds().withTrimmedTop (58).withTrimmedBottom (86).reduced (60, 20));
@@ -620,6 +642,23 @@ private:
         g.drawFittedText (on ? moduleSubtitle (processor, m) : juce::String ("Off"), inner.toNearestInt(), juce::Justification::topLeft, 2);
     }
 
+public:
+    /** "HARMONY  A MINOR  ·  3RD UP" quando o Pitch esta no Harmonist (vazio nos outros modos).
+        Le os parametros ao vivo, entao acompanha a troca de cena e de preset. */
+    juce::String harmonyText() const
+    {
+        auto v = [this] (const juce::String& id) { return processor.apvts.getRawParameterValue (id)->load(); };
+        if ((int) v (ids::pitMode) != 3) return {};
+        const int iv = juce::jlimit (0, PitchModule::intervalNames().size() - 1, (int) v (ids::pitInterval));
+        const auto interval = PitchModule::intervalNames()[iv].replace (" (any key)", "").toUpperCase();
+        if (PitchModule::intervalIgnoresKey (iv)) return "HARMONY  " + interval + juce::String::fromUTF8 ("  \xc2\xb7  ANY KEY");
+        static const char* keys[] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
+        return juce::String ("HARMONY  ") + keys[juce::jlimit (0, 11, (int) v (ids::pitKey))]
+             + (v (ids::pitScale) > 0.5f ? " MINOR" : " MAJOR") + juce::String::fromUTF8 ("  \xc2\xb7  ") + interval;
+    }
+
+private:
+
     static juce::String moduleName (ModuleId m)
     {
         switch (m)
@@ -627,6 +666,7 @@ private:
             case ModuleId::pitch: return "Pitch";   case ModuleId::comp: return "Comp";    case ModuleId::wah: return "Wah";
             case ModuleId::od: return "Overdrive";  case ModuleId::drive: return "Distortion";  case ModuleId::mod: return "Mod";      case ModuleId::delay: return "Delay";
             case ModuleId::reverb: return "Reverb"; case ModuleId::match: return "Match";
+            case ModuleId::special: return "Special";
             case ModuleId::eq: return "EQ";         case ModuleId::eq2: return "EQ 2";     case ModuleId::mod2: return "Mod 2";
             case ModuleId::delay2: return "Delay 2"; default: break;
         }
@@ -659,7 +699,7 @@ private:
     juce::String currentName, prevName, nextName, positionText, note;
     Pickup pickup;
     juce::String pickupLabel;
-    juce::Rectangle<float> pickupArea;
+    juce::Rectangle<float> pickupArea, harmonyArea;
     juce::Rectangle<float> nameArea, noteArea, prevArea, nextArea, pedalArea, looperTitle, looperBar;
     std::vector<ModuleId> pedalList;
     int hover = -1, pedalTick = 0;

@@ -9,9 +9,23 @@
 #include "SceneBar.h"
 #include "UpdateChecker.h"
 #include "PickupBadge.h"
+#include "../Engine/PresetSort.h"
 
 namespace timbre
 {
+/** Botao de ordenar a lista de presets: tres barras (icone de ordenar). Aceso quando a ordem nao e a por numero. */
+struct SortButton : juce::TextButton
+{
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        getLookAndFeel().drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), over, down);
+        const auto r = getLocalBounds().toFloat().withSizeKeepingCentre (14.0f, 11.0f);
+        g.setColour (findColour (getToggleState() ? textColourOnId : textColourOffId).withMultipliedAlpha (isEnabled() ? 1.0f : 0.4f));
+        for (int i = 0; i < 3; ++i)
+            g.fillRoundedRectangle (r.getX(), r.getY() + (float) i * 4.5f, 14.0f - (float) i * 4.5f, 2.0f, 1.0f);
+    }
+};
+
 /** Janela principal. No app ela cria o proprio motor e cuida do audio; no plugin (VST3)
     recebe o motor da DAW e esconde o que e so do app (audio, gravacao, tocar junto, palco). */
 class MainComponent : public juce::Component,
@@ -47,6 +61,10 @@ private:
     void logAudio (const juce::String&);
     void showAudioSettings();
     void refreshPresetList();
+    PresetSort presetSort();
+    void showSortMenu();
+    /** Guarda o preset no topo dos usados por ultimo (para a ordem "Recently used"). */
+    void noteRecentPreset (const juce::String& name);
     void savePreset();
     void savePresetAs();
     void deletePreset();
@@ -109,6 +127,7 @@ private:
 
     juce::ComboBox presetBox;
     PickupBadge pickupBadge;
+    SortButton sortButton;
     juce::String shownPickup;
     juce::TextButton prevButton { "<" }, nextButton { ">" }, saveButton { "Save" }, saveAsButton { "Save as" },
                      deleteButton { "Delete" }, shareButton { "Share" }, tunerButton { "Tuner" }, recButton { "Record" },
@@ -139,7 +158,9 @@ private:
     juce::Label recLabel, statusLabel;
     std::unique_ptr<VersionButton> versionButton;
 
-    juce::Array<juce::File> presetFiles;
+    juce::Array<juce::File> presetFiles;            // na ordem da lista (a que o usuario escolheu)
+    juce::Array<juce::File> presetFilesByNumber;    // na ordem dos arquivos: a do Program Change MIDI, qualquer que seja a da lista
+    std::map<juce::String, std::pair<juce::int64, PresetSorting::Info>> presetInfoCache;   // arquivo -> (data, o que a ordem precisa)
     float inMeter = 0.0f, outMeter = 0.0f;
     juce::String lastStatus;
 

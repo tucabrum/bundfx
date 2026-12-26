@@ -18,6 +18,7 @@
 #include "../DSP/PitchModule.h"
 #include "../DSP/WahModule.h"
 #include "../DSP/MatchModule.h"
+#include "../DSP/SpecialModule.h"
 #include "ReferencePlayer.h"
 #include "Looper.h"
 #include "MidiMap.h"
@@ -192,7 +193,13 @@ public:
     float getPitchLatencyMsFor (int mode, int engine) const noexcept
     {
         if (mode == 2) return 0.0f;
+        if (mode == 3) return 13.0f;   // Harmonist: graos de 26 ms (+ ~20 ms ate a nota ser reconhecida)
         const double sr = currentSampleRate.load();
+        if (mode == 4)   // Whammy: grao fixo pelo alvo, sempre baixa latencia
+        {
+            const float b = std::abs (apvts.getRawParameterValue (ids::pitBendTo)->load());
+            return 0.5f * (b <= 2.5f ? 20.0f : (b <= 7.5f ? 26.0f : 34.0f));
+        }
         if (engine == 1) return (float) ((sr > 60000.0 ? 4096.0 : 2048.0) * 1000.0 / sr);
         const float semis = mode == 0 ? 12.0f : std::abs (apvts.getRawParameterValue (ids::pitSemis)->load());
         return 0.5f * (semis <= 2.5f ? 20.0f : (semis <= 7.5f ? 26.0f : 34.0f));
@@ -256,16 +263,17 @@ private:
     std::atomic<float> *odType, *odDrive, *odTone, *odLevel;
     std::atomic<float> *ampChannel, *ampGain, *ampBass, *ampMid, *ampTreble, *ampPresence, *ampMaster;
     std::atomic<float> *cabLowCut, *cabHighCut, *cabMix, *cabLevel;
-    struct DelayParams { std::atomic<float> *mode, *time, *feedback, *mix, *tone, *mod; };
+    struct DelayParams { std::atomic<float> *mode, *time, *feedback, *mix, *tone, *mod, *duck; };
     struct ModParams   { std::atomic<float> *mode, *rate, *depth, *mix, *texture, *pattern; };
     struct EqParams    { std::atomic<float> *low, *lowMid, *mid, *highMid, *high, *lowCut, *highCut, *level; };
     std::array<DelayParams, 2> dlyP {};
     std::array<ModParams, 2> modP {};
     std::array<EqParams, 2> eqP {};
-    std::atomic<float> *revType, *revDecay, *revPreDelay, *revSize, *revTone, *revMix;
+    std::atomic<float> *revType, *revDecay, *revPreDelay, *revSize, *revTone, *revMix, *revShimmer;
     std::atomic<float> *cmpSustain, *cmpAttack, *cmpBlend, *cmpLevel;
-    std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix;
+    std::atomic<float> *pitMode, *pitEngine, *pitSemis, *pitCents, *pitSub, *pitUp, *pitDry, *pitMix, *pitKey, *pitScale, *pitInterval, *pitBend, *pitBendTo;
     std::atomic<float> *wahMode, *wahPos, *wahSens, *wahRate, *wahQ, *wahMix;
+    std::atomic<float> *spcMode, *spcSens, *spcRise, *spcAttack, *spcTone, *spcGlide, *spcWow, *spcFlutter, *spcAge, *spcNoise, *spcMix, *spcLevel, *spcBody, *spcBuzz, *spcFreq, *spcCarrier, *spcRatio;
     std::atomic<float> *matchAmount, *matchLevel;
     std::array<std::atomic<float>*, kNumModules> bypass {};
 
@@ -282,6 +290,7 @@ private:
     PitchModule pitch;
     WahModule wah;
     MatchModule match;
+    SpecialModule special;
     ReferencePlayer reference;
     mutable juce::CriticalSection referenceStatusLock;
     juce::String referenceError;
@@ -344,7 +353,14 @@ class PresetManager
 public:
     explicit PresetManager (GuitarProcessor& p) : processor (p) { ensureFactoryPresets(); }
 
-    static juce::File getFolder() { return GuitarProcessor::getAppFolder().getChildFile ("Presets"); }
+    static juce::File getFolder()
+    {
+        // So para o BundFxRender: testes e medicoes usam uma pasta propria, sem tocar nos presets do usuario.
+        // Variavel de ambiente (e nao uma estatica) para valer tambem no plugin que o teste carrega no mesmo processo.
+        const auto test = juce::SystemStats::getEnvironmentVariable ("BUNDFX_PRESETS_FOLDER", {});
+        if (test.isNotEmpty() && juce::File::isAbsolutePath (test)) return juce::File (test);
+        return GuitarProcessor::getAppFolder().getChildFile ("Presets");
+    }
     static constexpr const char* extension = ".bundfx";
 
     juce::Array<juce::File> getPresetFiles() const;
@@ -354,7 +370,8 @@ public:
     bool load (const juce::File& file);
     bool remove (const juce::File& file);
     void restoreFactoryPresets (bool onlyOutdated = false, bool recreateDeleted = false);
-    /** Ids dos presets de fabrica (e das cenas deles) que nao existem como parametro: erro de digitacao. */
+    /** Erros nos presets de fabrica: ids que nao existem como parametro (erro de digitacao), cena 1 com
+        ajustes (ela e o proprio preset; as outras nascem dela), captadores de preset/cena inexistente. */
     juce::StringArray unknownFactoryParamIds() const;
 
     //------------------------------------------------------------------------------

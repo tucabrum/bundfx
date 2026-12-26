@@ -155,6 +155,13 @@ inline float knobTable (const float (&t)[5], float knob0to10) noexcept
     const float f = pos - (float) i;
     return t[i] + f * (t[i + 1] - t[i]);
 }
+inline float knobTable (const std::array<float, 5>& t, float knob0to10) noexcept
+{
+    const float pos = std::clamp (knob0to10, 0.0f, 10.0f) / 2.5f;
+    const int i = std::min (3, (int) pos);
+    const float f = pos - (float) i;
+    return t[(size_t) i] + f * (t[(size_t) i + 1] - t[(size_t) i]);
+}
 
 /** Mapeia 0..1 exponencialmente entre lo e hi (bom para frequencias). */
 inline float expMap (float norm, float lo, float hi) noexcept { return lo * std::pow (hi / lo, std::clamp (norm, 0.0f, 1.0f)); }
