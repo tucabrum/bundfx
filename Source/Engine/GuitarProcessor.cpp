@@ -1848,7 +1848,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 33;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81. v33: Whammy, Ring Mod e Ducking, 82-91
+    constexpr int kFactoryVersion = 34;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81. v33: Whammy, Ring Mod e Ducking, 82-91. v34: auditoria de timbre (graves do treble booster, 89 mais quente, volumes, 14 sem susto)
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -2026,21 +2026,21 @@ namespace
                 { "mod_on", 1 }, { "mod_mode", 2 }, { "mod_rate", 5.5f }, { "mod_depth", 4.5f }, { "mod_texture", 2.0f },
                 { "dly_on", 0 }, { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 2.8f }, { "rev_size", 6.0f },
                 { "rev_tone", 6.5f }, { "rev_mix", 32 } }, std, 12 },
-            // Preset de comedia: o primeiro amp do adolescente. Pedal de distorcao no talo enfiado no canal
-            // Lead tambem no talo, tudo que tem "grave" e "agudo" no 10 e o medio zerado ("assim fica mais
-            // metal"), um EQ grafico em sorriso exagerado, sem noise gate, o alto-falante pequeno com o mic
-            // colado no centro (chiado sem filtro nenhum), no quarto, e a mola do amp barato no maximo.
+            // Preset de comedia: o primeiro amp do adolescente. Distorcao enfiada no canal Lead, o medio
+            // zerado ("assim fica mais metal") e um EQ grafico em sorriso, o alto-falante pequeno com o mic
+            // colado no centro, no quarto, e muita mola. Continua a piada, mas sem susto: volume no nivel dos
+            // outros, gate ligado (o chiado nao entra junto com o preset) e agudos fora do talo.
             { "14 First Amp (Teen)", {
-                { "out_level", -12.5f }, { "gate_on", 0 },
-                { "drv_on", 1 }, { "drv_type", 0 }, { "drv_gain", 10.0f }, { "drv_tone", 10.0f }, { "drv_level", 8.0f },
-                { "amp_channel", 2 }, { "amp_gain", 10.0f }, { "amp_bass", 10.0f }, { "amp_mid", 0.0f },
-                { "amp_treble", 10.0f }, { "amp_presence", 10.0f }, { "amp_master", 8.0f },
-                { "cab_model", 0 }, { "cab_lowcut", 20.0f }, { "cab_highcut", 20000.0f },
+                { "out_level", -12.5f }, { "gate_on", 1 }, { "gate_thresh", -55.0f },
+                { "drv_on", 1 }, { "drv_type", 0 }, { "drv_gain", 7.0f }, { "drv_tone", 6.0f }, { "drv_level", 4.0f },
+                { "amp_channel", 2 }, { "amp_gain", 8.0f }, { "amp_bass", 7.0f }, { "amp_mid", 0.0f },
+                { "amp_treble", 6.5f }, { "amp_presence", 6.0f }, { "amp_master", 8.0f },
+                { "cab_model", 0 }, { "cab_lowcut", 20.0f }, { "cab_highcut", 10000.0f },
                 { "cab_micpos", 0.0f }, { "cab_micdist", 0.0f }, { "cab_room", 25.0f }, { "cab_roomsize", 0 },
-                { "eq_on", 1 }, { "eq_low", 9.0f }, { "eq_lowmid", 5.0f }, { "eq_mid", -12.0f }, { "eq_highmid", -3.0f },
-                { "eq_high", 10.0f }, { "eq_lowcut", 20.0f }, { "eq_highcut", 20000.0f },
+                { "eq_on", 1 }, { "eq_low", 2.0f }, { "eq_lowmid", 5.0f }, { "eq_mid", -9.0f }, { "eq_highmid", -3.0f },
+                { "eq_high", -2.0f }, { "eq_lowcut", 20.0f }, { "eq_highcut", 20000.0f },
                 { "dly_on", 0 }, { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 4.0f }, { "rev_size", 4.0f },
-                { "rev_tone", 9.0f }, { "rev_mix", 30 } }, std, 15 },
+                { "rev_tone", 6.0f }, { "rev_mix", 20 } }, std, 15 },
             // Overdrive "Blues" na beira: o amp limpo quase quebrando, o pedal faz o resto.
             { "15 Blues Breaker", {
                 { "out_level", -13.0f },
@@ -2051,9 +2051,11 @@ namespace
             // Treble booster no amp ja crocante: o rock britanico do fim dos anos 60.
             { "16 Treble Boost Rock", {
                 { "out_level", -8.0f },
-                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 7.0f }, { "od_tone", 8.0f }, { "od_level", 0.0f },
-                { "drv_on", 0 }, { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 5.0f }, { "amp_mid", 6.5f },
-                { "amp_treble", 5.0f }, { "amp_presence", 5.0f }, { "amp_master", 6.5f }, { "cab_model", 2 },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 7.0f }, { "od_tone", 6.0f }, { "od_level", 0.0f },
+                { "drv_on", 0 }, { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 7.0f }, { "amp_mid", 6.5f },
+                { "amp_treble", 5.0f }, { "amp_presence", 4.0f }, { "amp_master", 6.5f }, { "cab_model", 2 },
+                // o treble booster corta muito grave: o amp e o EQ devolvem o corpo
+                { "eq_on", 1 }, { "eq_low", 8.0f }, { "eq_lowmid", 5.0f }, { "eq_highmid", -2.0f },
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 380 }, { "dly_feedback", 20 }, { "dly_mix", 10 },
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.4f }, { "rev_mix", 12 } }, std, 17 },
             // Big Muff num amp limpo, com analog delay: sustain infinito para solos.
@@ -2073,7 +2075,7 @@ namespace
                 { "dly_on", 0 }, { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 17 },
             // High-gain moderno e apertado: grave firme, medio um pouco cavado, gate fechado.
             { "19 Modern Metal", {
-                { "out_level", -10.0f }, { "gate_thresh", -52.0f },
+                { "out_level", -7.4f }, { "gate_thresh", -52.0f },
                 { "drv_on", 1 }, { "drv_type", 5 }, { "drv_gain", 7.0f }, { "drv_level", 0.0f },
                 { "drv_bass", 6.0f }, { "drv_mid", 4.0f }, { "drv_treble", 6.0f },
                 { "amp_channel", 1 }, { "amp_gain", 3.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
@@ -2269,7 +2271,7 @@ namespace
                             { "dly_on", 1 }, { "rev_mix", 20 }, { "out_level", -8.6f } } } } },
             // Garage rock de Nova York, 2001: Fender com pouca folga, timbre fino e meio "lo-fi", seco e no meio.
             { "35 Last Byte", {
-                { "out_level", -11.9f },
+                { "out_level", -9.0f },
                 { "od_on", 1 }, { "od_type", 2 }, { "od_drive", 3.5f }, { "od_tone", 6.0f }, { "od_level", 2.0f },
                 { "amp_channel", 1 }, { "amp_gain", 5.0f }, { "amp_bass", 4.5f }, { "amp_mid", 7.0f }, { "amp_treble", 6.5f },
                 { "amp_presence", 5.0f }, { "amp_master", 5.5f },
@@ -2277,7 +2279,7 @@ namespace
                 { "eq_on", 1 }, { "eq_lowcut", 110.0f }, { "eq_lowmid", -2.0f }, { "eq_mid", 2.5f }, { "eq_highcut", 6500.0f },
                 { "rev_on", 0 } }, std, 25,
               { { "Rhythm", {} },
-                { "Lead", { { "od_drive", 5.5f }, { "od_level", 3.5f }, { "amp_gain", 6.0f }, { "eq_highmid", 2.0f }, { "out_level", -10.7f } } } } },
+                { "Lead", { { "od_drive", 5.5f }, { "od_level", 3.5f }, { "amp_gain", 6.0f }, { "eq_highmid", 2.0f }, { "out_level", -8.2f } } } } },
             // Metal neoclassico de 1980: Marshall modificado + distorcao do pedal amarelo como empurrao, medio alto.
             { "36 Crazy Drain", {
                 { "out_level", -9.5f }, { "gate_thresh", -52.0f },
@@ -2310,7 +2312,7 @@ namespace
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.2f }, { "rev_mix", 14 } }, std, 25 },
             // Reggae de raiz: o "skank" seco e fino no contratempo, sem grave, mola curta.
             { "39 Is This Glove", {
-                { "out_level", -5.0f },
+                { "out_level", -2.0f },
                 { "cmp_on", 1 }, { "cmp_sustain", 5.0f }, { "cmp_attack", 1.5f }, { "cmp_blend", 100 },
                 { "amp_channel", 0 }, { "amp_gain", 4.0f }, { "amp_bass", 3.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
                 { "amp_presence", 6.0f }, { "amp_master", 5.0f },
@@ -2360,11 +2362,11 @@ namespace
             // Treble booster num combo classe A no talo, delays longos para as harmonias.
             { "44 Killer Quiche", {
                 { "out_level", -12.6f },
-                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 6.0f }, { "od_tone", 6.0f }, { "od_level", 6.0f },
-                { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 6.0f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 6.0f }, { "od_tone", 5.0f }, { "od_level", 6.0f },
+                { "amp_channel", 1 }, { "amp_gain", 6.5f }, { "amp_bass", 7.5f }, { "amp_mid", 6.0f }, { "amp_treble", 6.5f },
                 { "amp_presence", 5.5f }, { "amp_master", 7.5f },
                 { "cab_model", 1 }, { "cab_lowcut", 75.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
-                { "eq_on", 1 }, { "eq_lowmid", 3.0f },
+                { "eq_on", 1 }, { "eq_low", 7.0f }, { "eq_lowmid", 5.0f }, { "eq_highmid", -2.0f },
                 { "dly_on", 1 }, { "dly_mode", 0 }, { "dly_time", 600 }, { "dly_feedback", 30 }, { "dly_mix", 22 },
                 { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.0f }, { "rev_mix", 15 } }, std, 27 },
             // Strat limpa no braco, compressor leve e um pouco de chorus.
@@ -2666,7 +2668,7 @@ namespace
                 { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 1.8f }, { "rev_mix", 14 } }, std, 32 },
             // Sustain infinito: notas entrando sem ataque, eco pontuado e reverb que sobe uma oitava.
             { "74 With or Without Shoe", {
-                { "out_level", -2.5f },
+                { "out_level", 1.5f },
                 { "spc_on", 1 }, { "spc_mode", 0 }, { "spc_sens", 5.0f }, { "spc_rise", 600.0f },
                 { "amp_channel", 0 }, { "amp_gain", 4.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 7.0f },
                 { "amp_presence", 7.0f }, { "amp_master", 6.0f },
@@ -2798,15 +2800,17 @@ namespace
                 { "rev_on", 1 }, { "rev_type", 3 }, { "rev_decay", 1.5f }, { "rev_mix", 14 } }, std, 33 },
             // Doom de 1970: treble booster num Plexi; no solo, o ring modulator seguindo a nota (portadora 2x).
             { "87 Pearanoid", {
-                { "out_level", -5.3f },
+                { "out_level", -7.0f },
                 { "spc_on", 0 }, { "spc_mode", 6 }, { "spc_carrier", 1 }, { "spc_ratio", 2.0f }, { "spc_tone", 5.0f }, { "spc_mix", 50 },
-                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 5.0f }, { "od_tone", 6.0f }, { "od_level", 3.0f },
-                { "amp_channel", 8 }, { "amp_gain", 7.0f }, { "amp_bass", 5.5f }, { "amp_mid", 6.5f }, { "amp_treble", 6.0f },
-                { "amp_presence", 5.0f }, { "amp_master", 6.5f },
+                { "od_on", 1 }, { "od_type", 4 }, { "od_drive", 5.0f }, { "od_tone", 4.5f }, { "od_level", 3.0f },
+                { "amp_channel", 8 }, { "amp_gain", 7.0f }, { "amp_bass", 7.5f }, { "amp_mid", 6.5f }, { "amp_treble", 6.0f },
+                { "amp_presence", 4.5f }, { "amp_master", 6.5f },
+                // o treble booster corta muito grave: o amp e o EQ devolvem o peso do riff
+                { "eq_on", 1 }, { "eq_low", 6.0f }, { "eq_lowmid", 2.5f },
                 { "cab_model", 2 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 7000.0f }, { "cab_micpos", 30.0f },
                 { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 8 } }, std, 33,
               { { "Riff", {} },
-                { "Solo", { { "spc_on", 1 }, { "out_level", -2.3f } } } } },
+                { "Solo", { { "spc_on", 1 }, { "out_level", -3.8f } } } } },
             // Sinos: o ring mod com portadora fixa transforma o arpejo em badaladas (cena Bells, limpo e hall);
             // depois o crunch classico de SG num Plexi.
             { "88 Shells Bells", {
@@ -2819,14 +2823,15 @@ namespace
               { { "Bells", {} },
                 { "Riff", { { "spc_on", 0 }, { "out_level", -7.8f }, { "cab_lowcut", 90.0f }, { "amp_channel", 8 }, { "amp_gain", 5.0f }, { "amp_bass", 4.5f }, { "amp_mid", 6.5f },
                             { "amp_treble", 6.5f }, { "amp_presence", 6.0f }, { "rev_type", 0 }, { "rev_decay", 1.0f }, { "rev_mix", 8 } } } } },
-            // Blues moderno: Strat no braco, um TS de leve num amp "boutique" e um eco que se abaixa
-            // enquanto voce toca e aparece nas pausas (Ducking).
+            // Blues moderno: Strat no braco, um overdrive transparente (tipo Klon) de leve num amp "boutique",
+            // medio-agudo contido para ficar quente, e um eco que se abaixa enquanto voce toca e aparece nas pausas (Ducking).
             { "89 Slow Dancing in a Burning Broom", {
                 { "out_level", -6.4f },
-                { "od_on", 1 }, { "od_type", 0 }, { "od_drive", 3.0f }, { "od_tone", 5.0f }, { "od_level", 3.0f },
-                { "amp_channel", 11 }, { "amp_gain", 4.0f }, { "amp_bass", 5.0f }, { "amp_mid", 5.5f }, { "amp_treble", 5.5f },
+                { "od_on", 1 }, { "od_type", 1 }, { "od_drive", 3.0f }, { "od_tone", 4.5f }, { "od_level", 3.0f },
+                { "amp_channel", 11 }, { "amp_gain", 4.0f }, { "amp_bass", 6.0f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
                 { "amp_presence", 5.0f }, { "amp_master", 6.0f },
                 { "cab_model", 1 }, { "cab_lowcut", 85.0f }, { "cab_highcut", 8000.0f }, { "cab_micpos", 30.0f },
+                { "eq_on", 1 }, { "eq_highmid", -3.5f },
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 25 }, { "dly_mix", 25 }, { "dly_duck", 6.0f },
                 { "rev_on", 1 }, { "rev_type", 2 }, { "rev_decay", 2.0f }, { "rev_mix", 16 } }, std, 33 },
             // Lead virtuoso: muito sustain, delay longo com Ducking (as notas ficam limpas, o eco enche as pausas) e hall.
