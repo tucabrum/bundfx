@@ -1848,7 +1848,7 @@ namespace
     // v11: ajuste interno. v12: novos 11 Octave Fuzz, 12 Funk Wah, 13 Surf Spring. v13: volume do 12 (+2 dB).
     // v24: presets de artistas 24-31 (siglas e trocadilhos com as musicas). v25: 32-41, mais generos.
     // v26: captador recomendado em todos (kFactoryPickups). v27: terceiro lote, 42-51.
-    constexpr int kFactoryVersion = 34;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81. v33: Whammy, Ring Mod e Ducking, 82-91. v34: auditoria de timbre (graves do treble booster, 89 mais quente, volumes, 14 sem susto)
+    constexpr int kFactoryVersion = 35;   // v28: pop punk e Arctic Monkeys, 52-61. v29: anos 80 e Men I Trust, 62-71. v30: 69 com o bloco Special. v31: solo do 66 no Mark Lead. v32: efeitos novos em destaque, 72-81. v33: Whammy, Ring Mod e Ducking, 82-91. v34: auditoria de timbre (graves do treble booster, 89 mais quente, volumes, 14 sem susto). v35: 18 e 19 menos abafados
 
     // Captador recomendado de cada preset de fabrica (Pickup.h) e, quando muda, por cena.
     // Preset fora da lista (14 First Amp) = qualquer captador, sem icone.
@@ -2066,20 +2066,20 @@ namespace
                 { "amp_presence", 5.0f }, { "cab_model", 1 },
                 { "dly_on", 1 }, { "dly_mode", 1 }, { "dly_time", 420 }, { "dly_feedback", 30 }, { "dly_mix", 18 },
                 { "rev_on", 1 }, { "rev_type", 1 }, { "rev_decay", 2.0f }, { "rev_mix", 14 } }, std, 17 },
-            // O pedal sueco no talo num amp quase limpo, como no death metal de Estocolmo.
+            // O pedal sueco no talo (Tone tambem) num amp quase limpo, como no death metal de Estocolmo.
             { "18 Swedish Death", {
-                { "out_level", -10.0f }, { "gate_thresh", -50.0f },
-                { "drv_on", 1 }, { "drv_type", 4 }, { "drv_gain", 8.5f }, { "drv_tone", 7.0f }, { "drv_level", 0.0f },
-                { "amp_channel", 1 }, { "amp_gain", 3.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
-                { "amp_presence", 5.0f }, { "amp_master", 5.0f }, { "cab_model", 2 },
+                { "out_level", -8.0f }, { "gate_thresh", -50.0f },
+                { "drv_on", 1 }, { "drv_type", 4 }, { "drv_gain", 8.5f }, { "drv_tone", 10.0f }, { "drv_level", 0.0f },
+                { "amp_channel", 1 }, { "amp_gain", 3.5f }, { "amp_bass", 5.0f }, { "amp_mid", 5.0f }, { "amp_treble", 6.0f },
+                { "amp_presence", 6.0f }, { "amp_master", 5.0f }, { "cab_model", 2 },
                 { "dly_on", 0 }, { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 17 },
             // High-gain moderno e apertado: grave firme, medio um pouco cavado, gate fechado.
             { "19 Modern Metal", {
-                { "out_level", -7.4f }, { "gate_thresh", -52.0f },
+                { "out_level", -8.0f }, { "gate_thresh", -52.0f },
                 { "drv_on", 1 }, { "drv_type", 5 }, { "drv_gain", 7.0f }, { "drv_level", 0.0f },
-                { "drv_bass", 6.0f }, { "drv_mid", 4.0f }, { "drv_treble", 6.0f },
-                { "amp_channel", 1 }, { "amp_gain", 3.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.0f }, { "amp_treble", 5.5f },
-                { "amp_presence", 6.0f }, { "amp_master", 5.0f }, { "cab_model", 2 },
+                { "drv_bass", 6.0f }, { "drv_mid", 4.0f }, { "drv_treble", 7.5f },
+                { "amp_channel", 1 }, { "amp_gain", 3.5f }, { "amp_bass", 5.5f }, { "amp_mid", 5.0f }, { "amp_treble", 6.5f },
+                { "amp_presence", 7.0f }, { "amp_master", 5.0f }, { "cab_model", 2 },
                 { "dly_on", 0 }, { "rev_on", 1 }, { "rev_type", 0 }, { "rev_decay", 0.8f }, { "rev_mix", 8 } }, std, 17 },
             // Um preset, quatro sons: base, solo, limpo e solo atmosferico, trocados sem corte (F1-F4 ou pedal MIDI).
             { "20 Live Scenes", {

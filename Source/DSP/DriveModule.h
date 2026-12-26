@@ -10,6 +10,7 @@ namespace timbre
     - Fuzz: dois transistores saturados, assimetrico; limpa quando se abaixa o volume da guitarra.
     - Big Muff: dois estagios de clipping em cascata (sustain enorme) e o tone que cava o medio no meio.
     - Swedish chainsaw: o pedal sueco com tudo no maximo: grave e medio-agudo ressonantes ("serra eletrica").
+      O agudo e enfatizado antes do clipping (o zumbido rasgado) e o Tone abre os agudos depois dele.
     - Modern high-gain: entrada apertada (sem embolar), dois estagios e EQ de 3 bandas depois.
     - Octave fuzz: retificacao de onda completa -> oitava acima (melhor acima da 12a casa, captador do braco).
     - Gated fuzz: transistor "com bateria fraca": notas fracas cortam e engasgam (Starve controla o quanto). */
@@ -63,7 +64,7 @@ public:
             { 14.3f, 17.5f, 19.2f, 20.0f, 20.4f },
             { 6.2f, 11.6f, 14.5f, 16.0f, 16.7f },
             { 10.2f, 13.1f, 14.7f, 15.6f, 16.0f },
-            { 19.0f, 23.4f, 25.8f, 27.0f, 27.5f },
+            { 21.6f, 25.3f, 27.1f, 28.0f, 28.3f },
             { 14.0f, 18.6f, 21.0f, 22.1f, 22.6f },
             { 1.7f, 6.7f, 9.1f, 9.5f, 8.6f },
             { -0.9f, 10.4f, 15.8f, 18.6f, 20.0f } };
@@ -109,7 +110,7 @@ protected:
             }
             case Type::swedish:
             {
-                float y = preHp.process (x, c);
+                float y = preEmph.process (preHp.process (x, c), c);
                 y = clip::hardish (std::tanh (y * g * 0.8f) * 2.5f) * 0.55f;
                 return antiFizz.process (y, c);
             }
@@ -160,7 +161,7 @@ protected:
                 return post1.process ((1.0f - tone) * lo + tone * hi * 1.3f, c);
             }
             case Type::swedish:
-                return post3.process (post2.process (post1.process (toneLp.process (x, c), c), c), c);
+                return toneLp2.process (post3.process (post2.process (post1.process (toneLp.process (x, c), c), c), c), c);
             case Type::modern:
                 return toneLp.process (post3.process (post2.process (post1.process (x, c), c), c), c);
             case Type::octaveFuzz:
@@ -210,9 +211,11 @@ protected:
                 post1.set (T::lowPass, sampleRate, 9000.0f, 0.6f);
                 break;
             case Type::swedish:
-                preHp.set (T::highPass, osRate, 90.0f, 0.7f);
-                toneLp.set (T::lowPass, sampleRate, 8000.0f, 0.6f);
-                post1.set (T::peak, sampleRate, 100.0f, 0.9f, 9.0f);
+                preHp.set (T::highPass, osRate, 100.0f, 0.7f);
+                preEmph.set (T::peak, osRate, 1500.0f, 0.8f, 5.0f);
+                toneLp.set (T::lowPass, sampleRate, expMap (tone, 6000.0f, 11000.0f), 0.6f);
+                toneLp2.set (T::highShelf, sampleRate, 3000.0f, 0.7f, -3.0f + 9.0f * tone);  // Tone abre os agudos
+                post1.set (T::peak, sampleRate, 100.0f, 0.9f, 7.0f);
                 post2.set (T::peak, sampleRate, 1350.0f, 1.1f, 6.0f + 7.0f * tone);   // Tone = o quanto "serra"
                 post3.set (T::peak, sampleRate, 420.0f, 0.9f, -4.0f);
                 break;
