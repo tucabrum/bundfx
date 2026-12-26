@@ -2431,6 +2431,75 @@ static int runPracticeTests (const juce::StringArray& args)
                                                              + (UpdateChecker::isConfigured() ? ", repositorio " + UpdateChecker::repo() : ", repositorio ainda nao configurado"));
     }
 
+    // ---------------- Ordem da lista de presets ----------------
+    std::cout << "\n== Ordem da lista de presets ==\n";
+    {
+        using PS = PresetSorting;
+        auto make = [] (const char* name, int channel, bool ampOn, const char* pickup, bool factory)
+        {
+            PS::Info i;
+            i.file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (juce::String (name) + ".bundfx");
+            i.name = name; i.ampChannel = channel; i.ampOn = ampOn; i.pickup = Pickup::parse (pickup); i.factory = factory;
+            return i;
+        };
+        // na ordem dos arquivos (por numero), como a lista chega
+        const std::vector<PS::Info> list { make ("02 Zed", 13, true, "hb:bridge", true),      // Modern Hi-Gain
+                                           make ("10 alpha", 0, true, "sc:neck", true),       // Clean
+                                           make ("11 Bravo", 8, true, "p90:bridge", true),    // Plexi
+                                           make ("12 Off", 1, false, "", true),
+                                           make ("My tone", 1, true, "any:neck", false) };    // Crunch
+        auto describe = [] (const std::vector<PS::Group>& groups)
+        {
+            juce::String s;
+            for (const auto& g : groups)
+            {
+                if (g.heading.isNotEmpty()) s << "[" << g.heading << "] ";
+                for (const auto& i : g.items) s << i.name << ", ";
+            }
+            return s.trimCharactersAtEnd (", ");
+        };
+        bool countsOk = true;
+        for (const auto& [mode, label] : PS::modes())
+        {
+            size_t n = 0;
+            for (const auto& g : PS::sort (list, mode, { "11 Bravo" })) n += g.items.size();
+            countsOk = countsOk && n == list.size();
+        }
+        check (countsOk, "toda ordem mostra todos os presets, uma vez cada");
+        check (PS::nameWithoutNumber ("24 EVH") == "EVH" && PS::nameWithoutNumber ("1984") == "1984"
+                   && PS::nameWithoutNumber ("My tone") == "My tone",
+               "nome sem o numero da frente: \"24 EVH\" -> \"" + PS::nameWithoutNumber ("24 EVH") + "\"");
+        const auto byName = describe (PS::sort (list, PresetSort::name));
+        check (byName == "10 alpha, 11 Bravo, My tone, 12 Off, 02 Zed", "por nome (sem o numero): " + byName);
+        const auto byNumber = describe (PS::sort (list, PresetSort::number));
+        check (byNumber == "02 Zed, 10 alpha, 11 Bravo, 12 Off, My tone", "por numero, como sempre: " + byNumber);
+        const auto byRecent = describe (PS::sort (list, PresetSort::recent, { "My tone", "apagado", "02 Zed" }));
+        check (byRecent == "[Recently used] My tone, 02 Zed, [Not used yet] 10 alpha, 11 Bravo, 12 Off",
+               "usados por ultimo primeiro (nome que nao existe mais e ignorado): " + byRecent);
+        const auto noRecent = describe (PS::sort (list, PresetSort::recent, {}));
+        check (noRecent == byNumber, "sem nada usado ainda, a ordem e a por numero, sem titulo: " + noRecent);
+        const auto byAmp = describe (PS::sort (list, PresetSort::amp));
+        check (byAmp == "[Clean] 10 alpha, [Crunch] 11 Bravo, My tone, [High gain] 02 Zed, [Amp off] 12 Off",
+               "por amp, nos grupos da lista de modelos: " + byAmp);
+        const auto byPickup = describe (PS::sort (list, PresetSort::pickup));
+        check (byPickup == "[Humbucker] 02 Zed, [Single coil] 10 alpha, [P90] 11 Bravo, [Single coil or humbucker] My tone, [No pickup set] 12 Off",
+               "por captador: " + byPickup);
+        const auto byMine = describe (PS::sort (list, PresetSort::mine));
+        check (byMine == "[My presets] My tone, [Factory presets] 02 Zed, 10 alpha, 11 Bravo, 12 Off", "meus primeiro: " + byMine);
+        check (PS::fromInt (99) == PresetSort::number && PS::fromInt (-1) == PresetSort::number && PS::fromInt (3) == PresetSort::amp,
+               "ordem salva invalida volta para a por numero");
+
+        // o que a ordem le de um arquivo de preset de verdade
+        const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BundFxSortTest.bundfx");
+        tmp.replaceWithText ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<TimbreState pickup=\"sc:neck;Tele\" factoryVersion=\"33\">"
+                             "<PARAM id=\"amp_channel\" value=\"9.0\"/><PARAM id=\"amp_on\" value=\"0.0\"/></TimbreState>");
+        const auto info = PS::read (tmp);
+        tmp.deleteFile();
+        check (info.factory && info.ampChannel == 9 && ! info.ampOn && info.pickup.type == Pickup::single && info.name == "BundFxSortTest",
+               "le do arquivo: fabrica, canal " + juce::String (info.ampChannel) + ", amp " + (info.ampOn ? "ligado" : "desligado")
+                   + ", captador " + info.pickup.describe());
+    }
+
     // ---------------- Blocos duplicados ----------------
     std::cout << "\n== Delay 2, Mod 2 e EQ 2 ==\n";
     {
