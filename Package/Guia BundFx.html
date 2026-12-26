@@ -64,8 +64,8 @@
   <h2 id="pacote">1. O que vem no pacote</h2>
   <p>O BundFx vem de dois jeitos — escolha um:</p>
   <ul>
-    <li><b><code>BundFx-0.16.1-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
-    <li><b><code>BundFx-0.16.1-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
+    <li><b><code>BundFx-0.16.2-Setup.exe</code> (recomendado)</b> — instalador: põe o app em Arquivos de Programas, cria atalhos no menu Iniciar (e na área de trabalho, se quiser), instala o plugin VST3 no lugar certo e aparece em “Aplicativos instalados” para desinstalar. Para atualizar, é só rodar o instalador da versão nova por cima.</li>
+    <li><b><code>BundFx-0.16.2-Windows.zip</code></b> — versão portátil, sem instalar: <code>BundFx.exe</code> (o app, um arquivo só), <code>BundFx.vst3</code> (o plugin, opcional) e este guia.</li>
   </ul>
 
   <h2 id="requisitos">2. O que você precisa</h2>
@@ -84,7 +84,7 @@
 
   <h2 id="abrir">3. Abrir pela primeira vez</h2>
   <ol>
-    <li>Com o instalador: rode <code>BundFx-0.16.1-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
+    <li>Com o instalador: rode <code>BundFx-0.16.2-Setup.exe</code> e siga os passos (marque “Plugin VST3” se for usar numa DAW). No fim, ele abre o BundFx.</li>
     <li>Com o .zip: descompacte numa pasta sua (por exemplo <code>Documentos\BundFx app</code>), sem rodar de dentro do .zip, e dê dois cliques em <code>BundFx.exe</code>.</li>
     <li>O Windows pode mostrar <b>“O Windows protegeu o computador”</b>. Isso aparece com qualquer programa novo que não tem assinatura digital paga. Clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>. Só na primeira vez (vale para o instalador também).</li>
     <li>Se a BOSS ME-80 não estiver ligada, aparece um aviso. Escolha <b>Open audio settings</b> para configurar sua interface (próximo item).</li>
@@ -101,6 +101,15 @@
   </ol>
   <p>A barra de baixo mostra o atraso total (<i>latency</i>) e o uso de CPU. Abaixo de ~12 ms fica bem natural para tocar. O BundFx lembra a configuração na próxima vez.</p>
   <p>Se a guitarra está só num lado (entrada 1 ou 2), clique no bloco <b>INPUT</b> e escolha o canal certo (Left, Right ou Sum).</p>
+  <h3 id="semfio">Ouvir num fone sem fio ou na saída do computador</h3>
+  <p>No ASIO, entrada e saída são o mesmo aparelho (a interface). Para ligar a guitarra na interface e ouvir em outro lugar, como um fone USB ou sem fio ou a saída de fone do PC:</p>
+  <ol>
+    <li><b>Audio device type:</b> <b>Windows Audio</b>.</li>
+    <li><b>Input:</b> a sua interface (ex.: <b>ME-80</b>).</li>
+    <li><b>Output:</b> o fone. Fones de jogo sem fio (JBL Quantum e parecidos) aparecem <b>duas vezes</b>: escolha o de <b>jogo/áudio</b> (ex.: <b>Alto-falantes (JBL Quantum 360 Wireless Game)</b>), não o de <b>Chat</b> (“Fone de ouvido do headset”). O de Chat é o canal de voz: mono, com qualidade de telefone, e pode ficar mudo.</li>
+    <li><b>Audio buffer size:</b> o menor que tocar sem estalos.</li>
+  </ol>
+  <div class="box warn"><b>Serve para ouvir, não para tocar.</b> O atraso fica bem maior que no ASIO: o som passa pelo mixer do Windows e, quando as taxas são diferentes (a ME-80 trabalha em 44,1 kHz; muitos fones, em 48 kHz), por uma conversão. Use para conferir timbres, ouvir gravações e músicas. Para tocar, ligue fones com fio na saída da interface e use o ASIO. O modo <b>Windows Audio (Low Latency Mode)</b> só abre quando os dois aparelhos estão na mesma taxa, e o Bluetooth atrasa ainda mais.</div>
   <h3 id="me80">BOSS ME-80: ouça só o BundFx</h3>
   <p>Ligada no USB, a ME-80 pode mandar o próprio som direto para os fones, sem passar pelo computador. Aí você ouve dois sons ao mesmo tempo: o da ME-80, na hora, e o do BundFx, que volta do PC alguns milissegundos depois. Fica parecendo o som seco da guitarra (DI) por baixo, ou um som “dobrado”. Aparece mais nos presets que mudam a nota, como o Whammy (ex.: <b>83 Seven Nation Armchair</b>). A gravação do BundFx sai limpa, porque esse som não passa por ele.</p>
   <p>O ajuste que resolve é o <b>USB DIRECT MONITOR</b>. Dá para fazer no próprio pedal, sem computador:</p>
@@ -275,7 +284,7 @@
   </table>
   <p>Para desinstalar: pelo instalador, em <b>Configurações → Aplicativos instalados → BundFx</b>; na versão .zip, apague a pasta do app. Nos dois casos, <code>Documentos\BundFx</code> fica — apague à mão se quiser.</p>
   <h3>Atualizações</h3>
-  <p>O botão com a versão (<b>v0.16.1</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
+  <p>O botão com a versão (<b>v0.16.2</b>, no canto inferior direito) mostra se saiu uma versão nova: ele fica roxo com “Update ... available”. Clique para abrir a página de download. O BundFx só consulta, uma vez por dia — nunca baixa nem instala nada sozinho (dá para desligar no mesmo menu).</p>
 
   <h2 id="atalhos">11. Atalhos de teclado</h2>
   <table>
@@ -297,6 +306,7 @@
     <tr><td><b>Estalos / chiado picotado</b></td><td>Aumente o buffer (256). Feche programas pesados. Use o driver ASIO, não o áudio do Windows.</td></tr>
     <tr><td><b>Atraso ao tocar</b></td><td>Use ASIO e buffer 128 ou menos. Ouça pela saída da interface. O Pitch no modo “Quality” acrescenta ~46 ms; para tocar ao vivo use “Low latency”.</td></tr>
     <tr><td><b>Som seco ou “dobrado” por baixo</b></td><td>A interface está tocando a guitarra direto nos fones, além do BundFx. Na ME-80: <b>USB DIRECT MONITOR</b> em <b>d0</b> (veja <a href="#me80">BOSS ME-80: ouça só o BundFx</a>). Em outras interfaces, desligue o “direct monitor” ou o botão de mix entre entrada e computador.</td></tr>
+    <tr><td><b>Sem som (ou som de telefone) no fone sem fio</b></td><td>Em Output, escolha o aparelho de jogo/áudio do fone, não o de “Chat” (veja <a href="#semfio">Ouvir num fone sem fio</a>).</td></tr>
     <tr><td><b>Microfonia</b></td><td>A entrada está pegando o microfone do PC: em Audio settings, escolha a entrada da interface.</td></tr>
     <tr><td><b>Som baixo ou alto demais</b></td><td>Ajuste o <b>Input gain</b> (bloco INPUT): o medidor deve ficar no verde/amarelo nas palhetadas fortes. O volume final fica no bloco OUTPUT; há um limitador de proteção na saída.</td></tr>
     <tr><td><b>Pedal MIDI não responde</b></td><td>Abra a janela MIDI: a linha “Last received” mostra se o sinal está chegando. Confira se a entrada MIDI está marcada.</td></tr>
