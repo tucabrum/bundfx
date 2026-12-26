@@ -896,6 +896,25 @@ static int runModuleTests (const juce::StringArray& args)
             const float after200ms = p.getBendSemis();
             check (after10ms > 1.0f && after10ms < 9.0f && after200ms > 11.9f,
                    "Whammy: pedal de 0 a 100% desliza (10 ms depois: " + juce::String (after10ms, 1) + " st, 200 ms: " + juce::String (after200ms, 2) + " st)");
+
+            // pedal sobe e volta ao 0: o som volta a ser o original (sem filtro pente nem perda de volume)
+            p.setWhammy (37.0f, 12.0f);
+            for (int k = 0; k < 13; ++k) { blk.clear(); p.process (blk); }
+            p.setWhammy (0.0f, 12.0f);
+            for (int k = 0; k < 30; ++k) { blk.clear(); p.process (blk); }
+            juce::Random rnd (7);
+            juce::AudioBuffer<float> noise (2, (int) (0.5 * sr));
+            for (int i = 0; i < noise.getNumSamples(); ++i) { const float v = 0.2f * (rnd.nextFloat() * 2.0f - 1.0f); noise.setSample (0, i, v); noise.setSample (1, i, v); }
+            juce::AudioBuffer<float> heard (noise);
+            processInBlocks (p, heard);
+            // o original sai atrasado pela latencia informada ao DAW
+            const int lat = (int) std::lround (p.getLatencyMs() * 0.001 * sr);
+            double err = 0.0;
+            for (int i = lat; i < noise.getNumSamples(); ++i) err = std::max (err, (double) std::abs (heard.getSample (0, i) - noise.getSample (0, i - lat)));
+            const float lossDb = gainToDb (rmsOf (heard, lat, heard.getNumSamples() - lat)) - gainToDb (rmsOf (noise, 0, noise.getNumSamples() - lat));
+            check (err < 1.0e-4 && std::abs (lossDb) < 0.05f,
+                   "Whammy: pedal de volta ao 0 passa o som original, atrasado pela latencia de " + juce::String (p.getLatencyMs(), 1)
+                   + " ms (diferenca " + juce::String (lossDb, 2) + " dB)");
         }
 
         // Ring Mod: 1 kHz x portadora de 300 Hz = 700 Hz + 1,3 kHz, quase nada de 1 kHz
@@ -3529,8 +3548,19 @@ int main (int argc, char* argv[])
     juce::StringArray args;
     for (int i = 1; i < argc; ++i) args.add (juce::String::fromUTF8 (argv[i]));
 
+    // --presets-folder pasta: presets de fabrica (e os lidos/gravados) nessa pasta, nao em Documentos/BundFx/Presets.
+    // --test sempre usa uma pasta temporaria, apagada no fim.
+    // (variavel de ambiente do processo: vale tambem para o plugin carregado nos testes)
+    auto usePresetsFolder = [] (const juce::File& f) { _wputenv_s (L"BUNDFX_PRESETS_FOLDER", f.getFullPathName().toWideCharPointer()); };
+    if (const int pf = args.indexOf ("--presets-folder"); pf >= 0 && pf + 1 < args.size())
+        usePresetsFolder (juce::File::getCurrentWorkingDirectory().getChildFile (args[pf + 1]));
     if (args.contains ("--test"))
     {
+        const auto tmpPresets = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BundFxTestPresets");
+        tmpPresets.deleteRecursively();
+        usePresetsFolder (tmpPresets);
+        if (PresetManager::getFolder() != tmpPresets) { std::cout << "pasta de presets de teste nao foi aceita\n"; return 1; }
+        struct Cleanup { juce::File f; ~Cleanup() { f.deleteRecursively(); } } cleanup { tmpPresets };
         const int r = runModuleTests (args);
         const int r2 = runPracticeTests (args);
         const int r3 = runCaptureTests (args);

@@ -353,7 +353,14 @@ class PresetManager
 public:
     explicit PresetManager (GuitarProcessor& p) : processor (p) { ensureFactoryPresets(); }
 
-    static juce::File getFolder() { return GuitarProcessor::getAppFolder().getChildFile ("Presets"); }
+    static juce::File getFolder()
+    {
+        // So para o BundFxRender: testes e medicoes usam uma pasta propria, sem tocar nos presets do usuario.
+        // Variavel de ambiente (e nao uma estatica) para valer tambem no plugin que o teste carrega no mesmo processo.
+        const auto test = juce::SystemStats::getEnvironmentVariable ("BUNDFX_PRESETS_FOLDER", {});
+        if (test.isNotEmpty() && juce::File::isAbsolutePath (test)) return juce::File (test);
+        return GuitarProcessor::getAppFolder().getChildFile ("Presets");
+    }
     static constexpr const char* extension = ".bundfx";
 
     juce::Array<juce::File> getPresetFiles() const;
